@@ -1,0 +1,117 @@
+"use client"
+
+import { useState } from "react"
+import { useStore } from "@/lib/store"
+import { Boxes, Lock, User2, ArrowRight } from "lucide-react"
+
+export function LoginScreen() {
+  const { login } = useStore()
+  const [username, setUsername] = useState("")
+  const [password, setPassword] = useState("")
+  const [error, setError] = useState(false)
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    const ok = login(username, password)
+    if (!ok) setError(true)
+  }
+
+  function quickFill(u: string, p: string) {
+    setUsername(u)
+    setPassword(p)
+    setError(false)
+  }
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
+      {/* macOS-style gradient wallpaper */}
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(120% 120% at 15% 10%, oklch(0.7 0.16 255 / 0.55), transparent 55%), radial-gradient(120% 120% at 85% 90%, oklch(0.72 0.15 320 / 0.45), transparent 55%), linear-gradient(160deg, oklch(0.85 0.05 250), oklch(0.78 0.06 280))",
+        }}
+      />
+
+      <div className="animate-mac-scale-in mac-glass-strong mac-shadow-lg w-full max-w-sm rounded-[1.6rem] border border-white/40 p-8">
+        <div className="flex flex-col items-center text-center">
+          <div className="mac-shadow flex size-16 items-center justify-center rounded-[1.1rem] bg-primary text-primary-foreground">
+            <Boxes className="size-8" />
+          </div>
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight text-foreground">
+            IT Inventory Tracker
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Sign in to manage your organization&apos;s devices.
+          </p>
+        </div>
+
+        <form onSubmit={submit} className="mt-7 flex flex-col gap-3">
+          <label className="flex items-center gap-2.5 rounded-xl border border-border bg-card/70 px-3.5 py-3 transition-shadow focus-within:ring-2 focus-within:ring-ring">
+            <User2 className="size-4 shrink-0 text-muted-foreground" />
+            <input
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                setError(false)
+              }}
+              placeholder="Username"
+              autoComplete="username"
+              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+
+          <label className="flex items-center gap-2.5 rounded-xl border border-border bg-card/70 px-3.5 py-3 transition-shadow focus-within:ring-2 focus-within:ring-ring">
+            <Lock className="size-4 shrink-0 text-muted-foreground" />
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError(false)
+              }}
+              placeholder="Password"
+              autoComplete="current-password"
+              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+
+          {error && (
+            <p className="text-center text-sm text-destructive">
+              Incorrect username or password.
+            </p>
+          )}
+
+          <button
+            type="submit"
+            className="mac-shadow group mt-1 flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-medium text-primary-foreground transition-all hover:brightness-110 active:scale-[0.98]"
+          >
+            Sign In
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </form>
+
+        <div className="mt-6 border-t border-border/60 pt-4">
+          <p className="mb-2 text-center text-xs text-muted-foreground">
+            Demo accounts — tap to fill
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => quickFill("admin", "admin")}
+              className="flex-1 rounded-lg bg-card/70 px-3 py-2 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              Admin
+            </button>
+            <button
+              onClick={() => quickFill("user", "user")}
+              className="flex-1 rounded-lg bg-card/70 px-3 py-2 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              User
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

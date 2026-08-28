@@ -1,0 +1,33 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useStore } from "@/lib/store"
+import { Sidebar, type Page } from "./sidebar"
+import { InventoryPage } from "./inventory-page"
+import { UsersPage } from "./users-page"
+import { ProfilePage } from "./profile-page"
+import { TicketsPage } from "./tickets-page"
+
+export function AppShell() {
+  const { currentUser } = useStore()
+  const [page, setPage] = useState<Page>("inventory")
+
+  // guard: non-admins can't land on tickets
+  useEffect(() => {
+    if (page === "tickets" && currentUser?.role !== "admin") setPage("inventory")
+  }, [page, currentUser])
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-background">
+      <Sidebar page={page} onNavigate={setPage} />
+      <main className="flex-1 overflow-y-auto">
+        <div key={page} className="animate-mac-fade-in mx-auto max-w-5xl px-6 py-8 md:px-10">
+          {page === "inventory" && <InventoryPage />}
+          {page === "users" && <UsersPage />}
+          {page === "profile" && <ProfilePage />}
+          {page === "tickets" && currentUser?.role === "admin" && <TicketsPage />}
+        </div>
+      </main>
+    </div>
+  )
+}
