@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { useStore } from "@/lib/store"
 import { deviceIcons, initials, statusMeta } from "@/lib/device-ui"
 import { TicketForm } from "./ticket-form"
+import { ProductFinder } from "./product-finder"
 import { Mail, Building2, MapPin, Briefcase, ShieldCheck } from "lucide-react"
 
 const ticketStatusChip: Record<string, string> = {
@@ -102,7 +103,9 @@ export function ProfilePage() {
 
       {/* user-only: request form + my tickets */}
       {!isAdmin && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <ProductFinder />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <TicketForm />
           <div>
             <h3 className="mb-3 text-sm font-semibold">My Requests</h3>
@@ -133,6 +136,7 @@ export function ProfilePage() {
                 </p>
               )}
             </div>
+          </div>
           </div>
         </div>
       )}

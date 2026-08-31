@@ -15,14 +15,15 @@ export function InventoryPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return devices
-    return devices.filter((d) =>
-      [d.name, d.serialNumber, d.model, deviceTypeLabels[d.type], d.status]
+    const visibleDevices = isAdmin ? devices : devices.filter((d) => d.type === "laptop" || d.type === "peripheral")
+    if (!q) return visibleDevices
+    return visibleDevices.filter((d) =>
+      [d.name, d.model, deviceTypeLabels[d.type], d.status]
         .join(" ")
         .toLowerCase()
         .includes(q),
     )
-  }, [devices, query])
+  }, [devices, query, isAdmin])
 
   // keep modal in sync with store updates
   const selectedLive = selected ? devices.find((d) => d.id === selected.id) ?? null : null
@@ -32,8 +33,9 @@ export function InventoryPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Inventory</h1>
         <p className="text-sm text-muted-foreground">
-          {devices.length} devices tracked · {devices.filter((d) => d.status === "available").length} available
+          {isAdmin ? `${devices.length} devices tracked · ${devices.filter((d) => d.status === "available").length} available` : "Browse available workplace essentials and request what you need."}
         </p>
+        {!isAdmin && <div className="flex flex-wrap gap-2 pt-2 text-xs font-medium text-muted-foreground"><span className="rounded-full bg-primary/10 px-3 py-1 text-primary">Laptops</span><span className="rounded-full bg-primary/10 px-3 py-1 text-primary">Chargers</span><span className="rounded-full bg-primary/10 px-3 py-1 text-primary">Essentials</span></div>}
       </header>
 
       <div className="max-w-md">
@@ -79,7 +81,7 @@ export function InventoryPage() {
 
               <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2.5">
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  {device.serialNumber}
+                  {isAdmin ? device.serialNumber : "Available to request"}
                 </span>
                 {assignee ? (
                   <span className="flex items-center gap-1.5 text-xs">

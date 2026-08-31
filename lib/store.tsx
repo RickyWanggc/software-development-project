@@ -24,7 +24,7 @@ interface StoreValue {
   updateDevice: (device: Device) => void
   assignDevice: (deviceId: string, userId: string) => void
   unassignDevice: (deviceId: string) => void
-  addTicket: (deviceRequested: string, reason: string) => void
+  addTicket: (deviceRequested: string, reason: string, productUrl?: string, productSource?: Ticket["productSource"]) => void
   setTicketStatus: (ticketId: string, status: TicketStatus) => void
 }
 
@@ -84,7 +84,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const addTicket = useCallback(
-    (deviceRequested: string, reason: string) => {
+    (deviceRequested: string, reason: string, productUrl?: string, productSource?: Ticket["productSource"]) => {
       if (!currentUser) return
       setTickets((prev) => [
         {
@@ -92,6 +92,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           userId: currentUser.id,
           deviceRequested,
           reason,
+          ...(productUrl ? { productUrl } : {}),
+          ...(productSource ? { productSource } : {}),
           status: "open",
           createdAt: new Date().toISOString().slice(0, 10),
         },

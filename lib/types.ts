@@ -43,6 +43,8 @@ export interface Ticket {
   userId: string
   deviceRequested: string
   reason: string
+  productUrl?: string
+  productSource?: "ai-finder" | "inventory"
   status: TicketStatus
   createdAt: string
 }

@@ -92,6 +92,7 @@ export function TicketsPage() {
                   <p className="mt-1.5 text-[11px] text-muted-foreground/70">
                     {requester?.name} · {requester?.department} · {ticket.createdAt}
                   </p>
+                  {ticket.productUrl && <a href={ticket.productUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-medium text-primary hover:underline">View attached purchase link</a>}
                 </div>
               </div>
 
