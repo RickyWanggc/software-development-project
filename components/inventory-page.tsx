@@ -42,7 +42,7 @@ export function InventoryPage() {
         <SearchBar
           value={query}
           onChange={setQuery}
-          placeholder="Search by name, serial, model, type…"
+          placeholder={isAdmin ? "Search by name, serial, model, type…" : "Search by name, model, or type…"}
         />
       </div>
 
@@ -83,18 +83,16 @@ export function InventoryPage() {
                 <span className="font-mono text-[11px] text-muted-foreground">
                   {isAdmin ? device.serialNumber : "Available to request"}
                 </span>
-                {assignee ? (
+                {isAdmin && (assignee ? (
                   <span className="flex items-center gap-1.5 text-xs">
                     <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">
                       {initials(assignee.name)}
                     </span>
-                    <span className="max-w-24 truncate text-muted-foreground">
-                      {assignee.name}
-                    </span>
+                    <span className="max-w-24 truncate text-muted-foreground">{assignee.name}</span>
                   </span>
                 ) : (
                   <span className="text-xs text-muted-foreground/70">Unassigned</span>
-                )}
+                ))}
               </div>
             </button>
           )

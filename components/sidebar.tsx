@@ -5,19 +5,21 @@ import { initials } from "@/lib/device-ui"
 import {
   Boxes,
   HardDrive,
-  Users,
   UserCircle,
   Ticket,
+  Sparkles,
+  ClipboardPlus,
   Moon,
   Sun,
   LogOut,
 } from "lucide-react"
 
-export type Page = "inventory" | "users" | "profile" | "tickets"
+export type Page = "inventory" | "product-finder" | "request-device" | "profile" | "tickets"
 
 const navItems: { id: Page; label: string; icon: typeof HardDrive; adminOnly?: boolean }[] = [
   { id: "inventory", label: "Inventory", icon: HardDrive },
-  { id: "users", label: "Users", icon: Users },
+  { id: "product-finder", label: "AI Product Finder", icon: Sparkles },
+  { id: "request-device", label: "Request a Device", icon: ClipboardPlus },
   { id: "tickets", label: "Tickets", icon: Ticket, adminOnly: true },
   { id: "profile", label: "Profile", icon: UserCircle },
 ]

@@ -134,27 +134,27 @@ export function DeviceDetail({
             )}
           </Field>
 
-          <EditableField
+          {isAdmin && <EditableField
             label="Serial Number"
             editing={editing}
             value={draft.serialNumber}
             mono
             onChange={(v) => setDraft({ ...draft, serialNumber: v })}
-          />
+          />}
           <EditableField
             label="Model"
             editing={editing}
             value={draft.model}
             onChange={(v) => setDraft({ ...draft, model: v })}
           />
-          <EditableField
+          {isAdmin && <EditableField
             label="Purchase Date"
             editing={editing}
             value={draft.purchaseDate}
             onChange={(v) => setDraft({ ...draft, purchaseDate: v })}
-          />
+          />}
 
-          <Field label="Assigned To">
+          {isAdmin && <Field label="Assigned To">
             {assignee ? (
               <span className="inline-flex items-center gap-1.5 text-sm">
                 <User2 className="size-3.5 text-muted-foreground" />
@@ -163,7 +163,7 @@ export function DeviceDetail({
             ) : (
               <p className="text-sm text-muted-foreground">Unassigned</p>
             )}
-          </Field>
+          </Field>}
 
           <div className="col-span-2">
             <EditableField

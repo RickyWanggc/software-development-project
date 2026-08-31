@@ -3,8 +3,6 @@
 import { useMemo } from "react"
 import { useStore } from "@/lib/store"
 import { deviceIcons, initials, statusMeta } from "@/lib/device-ui"
-import { TicketForm } from "./ticket-form"
-import { ProductFinder } from "./product-finder"
 import { Mail, Building2, MapPin, Briefcase, ShieldCheck } from "lucide-react"
 
 const ticketStatusChip: Record<string, string> = {
@@ -26,6 +24,7 @@ export function ProfilePage() {
     () => tickets.filter((t) => t.userId === currentUser.id),
     [tickets, currentUser.id],
   )
+  const approvedTickets = useMemo(() => myTickets.filter((t) => t.status === "approved"), [myTickets])
 
   return (
     <div className="flex flex-col gap-6">
@@ -85,9 +84,7 @@ export function ProfilePage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{device.name}</p>
-                    <p className="truncate font-mono text-[11px] text-muted-foreground">
-                      {device.serialNumber}
-                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">{device.model}</p>
                   </div>
                   <span className={`size-2 rounded-full ${meta.dot}`} title={meta.label} />
                 </div>
@@ -101,12 +98,7 @@ export function ProfilePage() {
         )}
       </div>
 
-      {/* user-only: request form + my tickets */}
       {!isAdmin && (
-        <div className="flex flex-col gap-4">
-          <ProductFinder />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <TicketForm />
           <div>
             <h3 className="mb-3 text-sm font-semibold">My Requests</h3>
             <div className="flex flex-col gap-2.5">
@@ -136,8 +128,17 @@ export function ProfilePage() {
                 </p>
               )}
             </div>
-          </div>
-          </div>
+          <section>
+            <h3 className="mb-3 text-sm font-semibold">Purchase History</h3>
+            <div className="flex flex-col gap-2.5">
+              {approvedTickets.length > 0 ? approvedTickets.map((t) => (
+                <div key={`purchase-${t.id}`} className="mac-shadow flex items-center justify-between rounded-2xl border border-border/70 bg-card p-4">
+                  <div><p className="font-medium">{t.deviceRequested}</p><p className="mt-1 text-xs text-muted-foreground">Approved {t.createdAt}</p></div>
+                  <span className="rounded-full bg-emerald-500/12 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">Approved</span>
+                </div>
+              )) : <p className="rounded-2xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">No approved purchases yet.</p>}
+            </div>
+          </section>
         </div>
       )}
     </div>

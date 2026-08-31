@@ -4,9 +4,10 @@ import { useEffect, useState } from "react"
 import { useStore } from "@/lib/store"
 import { Sidebar, type Page } from "./sidebar"
 import { InventoryPage } from "./inventory-page"
-import { UsersPage } from "./users-page"
 import { ProfilePage } from "./profile-page"
 import { TicketsPage } from "./tickets-page"
+import { ProductFinder } from "./product-finder"
+import { TicketForm } from "./ticket-form"
 
 export function AppShell() {
   const { currentUser } = useStore()
@@ -23,7 +24,8 @@ export function AppShell() {
       <main className="flex-1 overflow-y-auto">
         <div key={page} className="animate-mac-fade-in mx-auto max-w-5xl px-6 py-8 md:px-10">
           {page === "inventory" && <InventoryPage />}
-          {page === "users" && <UsersPage />}
+          {page === "product-finder" && <ProductFinder />}
+          {page === "request-device" && <TicketForm />}
           {page === "profile" && <ProfilePage />}
           {page === "tickets" && currentUser?.role === "admin" && <TicketsPage />}
         </div>
