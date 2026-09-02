@@ -49,7 +49,11 @@ export function Sidebar({
 
       <nav className="flex flex-1 flex-col gap-1 px-3 py-2">
         {navItems
-          .filter((item) => !item.adminOnly || isAdmin)
+          .filter((item) => {
+            if (item.adminOnly) return isAdmin
+            if ((item.id === "product-finder" || item.id === "request-device") && isAdmin) return false
+            return true
+          })
           .map((item) => {
             const active = page === item.id
             const Icon = item.icon

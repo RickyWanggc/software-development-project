@@ -13,9 +13,13 @@ export function AppShell() {
   const { currentUser } = useStore()
   const [page, setPage] = useState<Page>("inventory")
 
-  // guard: non-admins can't land on tickets
+  // Keep role-specific pages inaccessible even if a stale navigation state remains.
   useEffect(() => {
-    if (page === "tickets" && currentUser?.role !== "admin") setPage("inventory")
+    const adminOnlyPage = page === "tickets"
+    const userOnlyPage = page === "product-finder" || page === "request-device"
+    if ((adminOnlyPage && currentUser?.role !== "admin") || (userOnlyPage && currentUser?.role === "admin")) {
+      setPage("inventory")
+    }
   }, [page, currentUser])
 
   return (

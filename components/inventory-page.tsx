@@ -12,18 +12,26 @@ export function InventoryPage() {
   const isAdmin = currentUser?.role === "admin"
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState<Device | null>(null)
+  const [category, setCategory] = useState<"all" | "laptops" | "chargers" | "essentials">("all")
+
+  const categoryTypes: Record<Exclude<typeof category, "all">, Device["type"][]> = {
+    laptops: ["laptop"],
+    chargers: ["peripheral"],
+    essentials: ["monitor", "desktop", "phone", "tablet", "network", "server"],
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const visibleDevices = isAdmin ? devices : devices.filter((d) => d.type === "laptop" || d.type === "peripheral")
-    if (!q) return visibleDevices
-    return visibleDevices.filter((d) =>
+    const categoryDevices = category === "all" ? visibleDevices : visibleDevices.filter((d) => categoryTypes[category].includes(d.type))
+    if (!q) return categoryDevices
+    return categoryDevices.filter((d) =>
       [d.name, d.model, deviceTypeLabels[d.type], d.status]
         .join(" ")
         .toLowerCase()
         .includes(q),
     )
-  }, [devices, query, isAdmin])
+  }, [devices, query, isAdmin, category])
 
   // keep modal in sync with store updates
   const selectedLive = selected ? devices.find((d) => d.id === selected.id) ?? null : null
@@ -35,7 +43,28 @@ export function InventoryPage() {
         <p className="text-sm text-muted-foreground">
           {isAdmin ? `${devices.length} devices tracked · ${devices.filter((d) => d.status === "available").length} available` : "Browse available workplace essentials and request what you need."}
         </p>
-        {!isAdmin && <div className="flex flex-wrap gap-2 pt-2 text-xs font-medium text-muted-foreground"><span className="rounded-full bg-primary/10 px-3 py-1 text-primary">Laptops</span><span className="rounded-full bg-primary/10 px-3 py-1 text-primary">Chargers</span><span className="rounded-full bg-primary/10 px-3 py-1 text-primary">Essentials</span></div>}
+        <div className="flex flex-wrap gap-2 pt-3" aria-label="Inventory categories">
+          {([
+            ["all", "All inventory"],
+            ["laptops", "Laptops"],
+            ["chargers", "Chargers"],
+            ["essentials", "Essentials"],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setCategory(value)}
+              aria-pressed={category === value}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                category === value
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="max-w-md">
@@ -103,12 +132,6 @@ export function InventoryPage() {
         <div className="rounded-2xl border border-dashed border-border py-16 text-center text-sm text-muted-foreground">
           No devices match &ldquo;{query}&rdquo;.
         </div>
-      )}
-
-      {isAdmin && (
-        <p className="text-center text-xs text-muted-foreground">
-          Tip: open a user in the Users page to drag &amp; drop devices onto their assignment slot.
-        </p>
       )}
 
       {selectedLive && (
