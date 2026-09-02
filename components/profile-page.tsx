@@ -3,7 +3,6 @@
 import { useMemo } from "react"
 import { useStore } from "@/lib/store"
 import { deviceIcons, initials, statusMeta } from "@/lib/device-ui"
-import { TicketForm } from "./ticket-form"
 import { Mail, Building2, MapPin, Briefcase, ShieldCheck } from "lucide-react"
 
 const ticketStatusChip: Record<string, string> = {
@@ -25,6 +24,10 @@ export function ProfilePage() {
     () => tickets.filter((t) => t.userId === currentUser.id),
     [tickets, currentUser.id],
   )
+  const approvedTickets = useMemo(() => myTickets.filter((t) => t.status === "approved"), [myTickets])
+  const allowance = 2500
+  const usedAllowance = approvedTickets.length * 420
+  const remainingAllowance = Math.max(allowance - usedAllowance, 0)
 
   return (
     <div className="flex flex-col gap-6">
@@ -36,27 +39,25 @@ export function ProfilePage() {
       {/* profile card */}
       <div className="mac-shadow overflow-hidden rounded-2xl border border-border/70 bg-card">
         <div
-          className="h-24"
+          className="relative flex min-h-44 flex-col items-center justify-end gap-2 px-6 pb-5 pt-6 text-center"
           style={{
             background:
               "linear-gradient(120deg, oklch(0.65 0.19 255), oklch(0.62 0.18 300))",
           }}
-        />
-        <div className="px-6 pb-6">
-          <div className="-mt-10 flex items-end gap-4">
-            <div className="mac-shadow flex size-20 items-center justify-center rounded-3xl bg-card text-2xl font-semibold text-primary ring-4 ring-card">
-              {initials(currentUser.name)}
-            </div>
-            <div className="pb-1">
-              <h2 className="text-xl font-semibold tracking-tight">{currentUser.name}</h2>
-              <p className="text-sm text-muted-foreground">{currentUser.title}</p>
-            </div>
-            <span className="mb-1 ml-auto inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-xs font-medium capitalize text-primary">
-              <ShieldCheck className="size-3.5" />
-              {currentUser.role}
-            </span>
+        >
+          <div className="mac-shadow flex size-20 items-center justify-center rounded-3xl bg-card text-2xl font-semibold text-primary ring-4 ring-card">
+            {initials(currentUser.name)}
           </div>
-
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-white">{currentUser.name}</h2>
+            <p className="text-sm text-white/80">{currentUser.title}</p>
+          </div>
+          <span className="absolute right-6 top-1/2 inline-flex -translate-y-1/2 items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-medium capitalize text-primary">
+            <ShieldCheck className="size-3.5" />
+            {currentUser.role}
+          </span>
+        </div>
+        <div className="px-6 pb-6">
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Info icon={Mail} label="Email" value={currentUser.email} />
             <Info icon={Building2} label="Department" value={currentUser.department} />
@@ -64,9 +65,11 @@ export function ProfilePage() {
             <Info icon={MapPin} label="Location" value={currentUser.location} />
           </div>
         </div>
-      </div>
+  </div>
 
-      {/* assigned devices */}
+  {!isAdmin && <section className="mac-shadow rounded-2xl border border-border/70 bg-card p-5"><div className="flex items-start justify-between gap-4"><div><h3 className="font-semibold">Annual equipment allowance</h3><p className="mt-1 text-sm text-muted-foreground">Your approved equipment budget for 2026.</p></div><span className="text-xl font-semibold text-primary">${remainingAllowance.toLocaleString()}</span></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min((usedAllowance / allowance) * 100, 100)}%` }} /></div><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>${usedAllowance.toLocaleString()} used</span><span>${allowance.toLocaleString()} total</span></div></section>}
+
+  {/* assigned devices */}
       <div>
         <h3 className="mb-3 text-sm font-semibold">My Devices</h3>
         {myDevices.length > 0 ? (
@@ -84,9 +87,7 @@ export function ProfilePage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{device.name}</p>
-                    <p className="truncate font-mono text-[11px] text-muted-foreground">
-                      {device.serialNumber}
-                    </p>
+                    <p className="truncate text-[11px] text-muted-foreground">{device.model}</p>
                   </div>
                   <span className={`size-2 rounded-full ${meta.dot}`} title={meta.label} />
                 </div>
@@ -100,10 +101,7 @@ export function ProfilePage() {
         )}
       </div>
 
-      {/* user-only: request form + my tickets */}
       {!isAdmin && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <TicketForm />
           <div>
             <h3 className="mb-3 text-sm font-semibold">My Requests</h3>
             <div className="flex flex-col gap-2.5">
@@ -133,7 +131,17 @@ export function ProfilePage() {
                 </p>
               )}
             </div>
-          </div>
+          <section>
+            <h3 className="mb-3 text-sm font-semibold">Purchase History</h3>
+            <div className="flex flex-col gap-2.5">
+              {approvedTickets.length > 0 ? approvedTickets.map((t) => (
+                <div key={`purchase-${t.id}`} className="mac-shadow flex items-center justify-between rounded-2xl border border-border/70 bg-card p-4">
+                  <div><p className="font-medium">{t.deviceRequested}</p><p className="mt-1 text-xs text-muted-foreground">Approved {t.createdAt}</p></div>
+                  <span className="rounded-full bg-emerald-500/12 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">Approved</span>
+                </div>
+              )) : <p className="rounded-2xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">No approved purchases yet.</p>}
+            </div>
+          </section>
         </div>
       )}
     </div>

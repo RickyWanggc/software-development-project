@@ -43,6 +43,17 @@ export interface Ticket {
   userId: string
   deviceRequested: string
   reason: string
+  productUrl?: string
+  productSource?: "ai-finder" | "inventory"
   status: TicketStatus
   createdAt: string
+}
+
+export interface Notification {
+  id: string
+  role: Role
+  title: string
+  message: string
+  createdAt: string
+  read: boolean
 }

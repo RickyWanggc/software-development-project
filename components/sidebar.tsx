@@ -4,21 +4,27 @@ import { useStore } from "@/lib/store"
 import { initials } from "@/lib/device-ui"
 import {
   Boxes,
+  BarChart3,
   HardDrive,
-  Users,
   UserCircle,
+  Users,
   Ticket,
+  Sparkles,
+  ClipboardPlus,
   Moon,
   Sun,
   LogOut,
 } from "lucide-react"
 
-export type Page = "inventory" | "users" | "profile" | "tickets"
+export type Page = "inventory" | "product-finder" | "request-device" | "profile" | "tickets" | "users" | "spending"
 
 const navItems: { id: Page; label: string; icon: typeof HardDrive; adminOnly?: boolean }[] = [
   { id: "inventory", label: "Inventory", icon: HardDrive },
-  { id: "users", label: "Users", icon: Users },
+  { id: "product-finder", label: "AI Product Finder", icon: Sparkles },
+  { id: "request-device", label: "Request a Device", icon: ClipboardPlus },
   { id: "tickets", label: "Tickets", icon: Ticket, adminOnly: true },
+  { id: "spending", label: "Spending", icon: BarChart3, adminOnly: true },
+  { id: "users", label: "Team Members", icon: Users, adminOnly: true },
   { id: "profile", label: "Profile", icon: UserCircle },
 ]
 
@@ -47,7 +53,11 @@ export function Sidebar({
 
       <nav className="flex flex-1 flex-col gap-1 px-3 py-2">
         {navItems
-          .filter((item) => !item.adminOnly || isAdmin)
+          .filter((item) => {
+            if (item.adminOnly) return isAdmin
+            if ((item.id === "product-finder" || item.id === "request-device") && isAdmin) return false
+            return true
+          })
           .map((item) => {
             const active = page === item.id
             const Icon = item.icon

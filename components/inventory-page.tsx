@@ -12,17 +12,26 @@ export function InventoryPage() {
   const isAdmin = currentUser?.role === "admin"
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState<Device | null>(null)
+  const [category, setCategory] = useState<"all" | "laptops" | "chargers" | "essentials">("all")
+
+  const categoryTypes: Record<Exclude<typeof category, "all">, Device["type"][]> = {
+    laptops: ["laptop"],
+    chargers: ["peripheral"],
+    essentials: ["monitor", "desktop", "phone", "tablet", "network", "server"],
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return devices
-    return devices.filter((d) =>
-      [d.name, d.serialNumber, d.model, deviceTypeLabels[d.type], d.status]
+    const visibleDevices = isAdmin ? devices : devices.filter((d) => d.type === "laptop" || d.type === "peripheral")
+    const categoryDevices = category === "all" ? visibleDevices : visibleDevices.filter((d) => categoryTypes[category].includes(d.type))
+    if (!q) return categoryDevices
+    return categoryDevices.filter((d) =>
+      [d.name, d.model, deviceTypeLabels[d.type], d.status]
         .join(" ")
         .toLowerCase()
         .includes(q),
     )
-  }, [devices, query])
+  }, [devices, query, isAdmin, category])
 
   // keep modal in sync with store updates
   const selectedLive = selected ? devices.find((d) => d.id === selected.id) ?? null : null
@@ -32,15 +41,37 @@ export function InventoryPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Inventory</h1>
         <p className="text-sm text-muted-foreground">
-          {devices.length} devices tracked · {devices.filter((d) => d.status === "available").length} available
+          {isAdmin ? `${devices.length} devices tracked · ${devices.filter((d) => d.status === "available").length} available` : "Browse available workplace essentials and request what you need."}
         </p>
+        <div className="flex flex-wrap gap-2 pt-3" aria-label="Inventory categories">
+          {([
+            ["all", "All inventory"],
+            ["laptops", "Laptops"],
+            ["chargers", "Chargers"],
+            ["essentials", "Essentials"],
+          ] as const).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setCategory(value)}
+              aria-pressed={category === value}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                category === value
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="max-w-md">
         <SearchBar
           value={query}
           onChange={setQuery}
-          placeholder="Search by name, serial, model, type…"
+          placeholder={isAdmin ? "Search by name, serial, model, type…" : "Search by name, model, or type…"}
         />
       </div>
 
@@ -79,20 +110,18 @@ export function InventoryPage() {
 
               <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-2.5">
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  {device.serialNumber}
+                  {isAdmin ? device.serialNumber : "Available to request"}
                 </span>
-                {assignee ? (
+                {isAdmin && (assignee ? (
                   <span className="flex items-center gap-1.5 text-xs">
                     <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">
                       {initials(assignee.name)}
                     </span>
-                    <span className="max-w-24 truncate text-muted-foreground">
-                      {assignee.name}
-                    </span>
+                    <span className="max-w-24 truncate text-muted-foreground">{assignee.name}</span>
                   </span>
                 ) : (
                   <span className="text-xs text-muted-foreground/70">Unassigned</span>
-                )}
+                ))}
               </div>
             </button>
           )
@@ -103,12 +132,6 @@ export function InventoryPage() {
         <div className="rounded-2xl border border-dashed border-border py-16 text-center text-sm text-muted-foreground">
           No devices match &ldquo;{query}&rdquo;.
         </div>
-      )}
-
-      {isAdmin && (
-        <p className="text-center text-xs text-muted-foreground">
-          Tip: open a user in the Users page to drag &amp; drop devices onto their assignment slot.
-        </p>
       )}
 
       {selectedLive && (
