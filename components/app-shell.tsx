@@ -8,6 +8,7 @@ import { ProfilePage } from "./profile-page"
 import { TicketsPage } from "./tickets-page"
 import { ProductFinder } from "./product-finder"
 import { TicketForm } from "./ticket-form"
+import { UsersPage } from "./users-page"
 
 export function AppShell() {
   const { currentUser } = useStore()
@@ -15,7 +16,7 @@ export function AppShell() {
 
   // Keep role-specific pages inaccessible even if a stale navigation state remains.
   useEffect(() => {
-    const adminOnlyPage = page === "tickets"
+    const adminOnlyPage = page === "tickets" || page === "users"
     const userOnlyPage = page === "product-finder" || page === "request-device"
     if ((adminOnlyPage && currentUser?.role !== "admin") || (userOnlyPage && currentUser?.role === "admin")) {
       setPage("inventory")
@@ -32,6 +33,7 @@ export function AppShell() {
           {page === "request-device" && <TicketForm />}
           {page === "profile" && <ProfilePage />}
           {page === "tickets" && currentUser?.role === "admin" && <TicketsPage />}
+          {page === "users" && currentUser?.role === "admin" && <UsersPage />}
         </div>
       </main>
     </div>
