@@ -48,3 +48,12 @@ export interface Ticket {
   status: TicketStatus
   createdAt: string
 }
+
+export interface Notification {
+  id: string
+  role: Role
+  title: string
+  message: string
+  createdAt: string
+  read: boolean
+}

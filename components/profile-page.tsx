@@ -25,6 +25,9 @@ export function ProfilePage() {
     [tickets, currentUser.id],
   )
   const approvedTickets = useMemo(() => myTickets.filter((t) => t.status === "approved"), [myTickets])
+  const allowance = 2500
+  const usedAllowance = approvedTickets.length * 420
+  const remainingAllowance = Math.max(allowance - usedAllowance, 0)
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,9 +67,11 @@ export function ProfilePage() {
             <Info icon={MapPin} label="Location" value={currentUser.location} />
           </div>
         </div>
-      </div>
+  </div>
 
-      {/* assigned devices */}
+  {!isAdmin && <section className="mac-shadow rounded-2xl border border-border/70 bg-card p-5"><div className="flex items-start justify-between gap-4"><div><h3 className="font-semibold">Annual equipment allowance</h3><p className="mt-1 text-sm text-muted-foreground">Your approved equipment budget for 2026.</p></div><span className="text-xl font-semibold text-primary">${remainingAllowance.toLocaleString()}</span></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min((usedAllowance / allowance) * 100, 100)}%` }} /></div><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>${usedAllowance.toLocaleString()} used</span><span>${allowance.toLocaleString()} total</span></div></section>}
+
+  {/* assigned devices */}
       <div>
         <h3 className="mb-3 text-sm font-semibold">My Devices</h3>
         {myDevices.length > 0 ? (

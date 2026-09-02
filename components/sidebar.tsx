@@ -4,6 +4,7 @@ import { useStore } from "@/lib/store"
 import { initials } from "@/lib/device-ui"
 import {
   Boxes,
+  BarChart3,
   HardDrive,
   UserCircle,
   Users,
@@ -15,13 +16,14 @@ import {
   LogOut,
 } from "lucide-react"
 
-export type Page = "inventory" | "product-finder" | "request-device" | "profile" | "tickets" | "users"
+export type Page = "inventory" | "product-finder" | "request-device" | "profile" | "tickets" | "users" | "spending"
 
 const navItems: { id: Page; label: string; icon: typeof HardDrive; adminOnly?: boolean }[] = [
   { id: "inventory", label: "Inventory", icon: HardDrive },
   { id: "product-finder", label: "AI Product Finder", icon: Sparkles },
   { id: "request-device", label: "Request a Device", icon: ClipboardPlus },
   { id: "tickets", label: "Tickets", icon: Ticket, adminOnly: true },
+  { id: "spending", label: "Spending", icon: BarChart3, adminOnly: true },
   { id: "users", label: "Team Members", icon: Users, adminOnly: true },
   { id: "profile", label: "Profile", icon: UserCircle },
 ]

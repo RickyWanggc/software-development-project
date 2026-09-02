@@ -10,14 +10,17 @@ import {
   type ReactNode,
 } from "react"
 import { initialDevices, initialTickets, initialUsers } from "./data"
-import type { Device, Ticket, TicketStatus, User } from "./types"
+import type { Device, Notification, Ticket, TicketStatus, User } from "./types"
 
 interface StoreValue {
   currentUser: User | null
   users: User[]
   devices: Device[]
   tickets: Ticket[]
+  notifications: Notification[]
   theme: "light" | "dark"
+  markNotificationRead: (id: string) => void
+  markAllNotificationsRead: () => void
   toggleTheme: () => void
   login: (username: string, password: string) => boolean
   logout: () => void
@@ -35,7 +38,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [users] = useState<User[]>(initialUsers)
   const [devices, setDevices] = useState<Device[]>(initialDevices)
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
+  const [notifications, setNotifications] = useState<Notification[]>([
+    { id: "n-1", role: "admin", title: "New ticket submitted", message: "Studio Display requested by Priya Nair.", createdAt: "Today, 9:42 AM", read: false },
+    { id: "n-2", role: "admin", title: "Device assigned", message: "MacBook Pro 16\" assigned to Jordan Lee.", createdAt: "Yesterday", read: true },
+    { id: "n-3", role: "user", title: "Request approved", message: "Your MacBook Air request was approved.", createdAt: "Today, 8:15 AM", read: false },
+    { id: "n-4", role: "user", title: "Device assigned", message: "A device has been assigned to your account.", createdAt: "Aug 28", read: true },
+  ])
   const [theme, setTheme] = useState<"light" | "dark">("light")
+
+  const markNotificationRead = useCallback((id: string) => {
+    setNotifications((prev) => prev.map((notification) => notification.id === id ? { ...notification, read: true } : notification))
+  }, [])
+  const markAllNotificationsRead = useCallback(() => setNotifications((prev) => prev.map((notification) => ({ ...notification, read: true }))), [])
 
   useEffect(() => {
     const root = document.documentElement
@@ -113,7 +127,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       users,
       devices,
       tickets,
+      notifications,
       theme,
+      markNotificationRead,
+      markAllNotificationsRead,
       toggleTheme,
       login,
       logout,
@@ -128,7 +145,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       users,
       devices,
       tickets,
+      notifications,
       theme,
+      markNotificationRead,
+      markAllNotificationsRead,
       toggleTheme,
       login,
       logout,
