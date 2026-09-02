@@ -39,27 +39,25 @@ export function ProfilePage() {
       {/* profile card */}
       <div className="mac-shadow overflow-hidden rounded-2xl border border-border/70 bg-card">
         <div
-          className="h-24"
+          className="relative flex min-h-44 flex-col items-center justify-end gap-2 px-6 pb-5 pt-6 text-center"
           style={{
             background:
               "linear-gradient(120deg, oklch(0.65 0.19 255), oklch(0.62 0.18 300))",
           }}
-        />
-        <div className="px-6 pb-6">
-          <div className="-mt-10 flex items-end gap-4">
-            <div className="mac-shadow flex size-20 items-center justify-center rounded-3xl bg-card text-2xl font-semibold text-primary ring-4 ring-card">
-              {initials(currentUser.name)}
-            </div>
-            <div className="pb-1">
-              <h2 className="text-xl font-semibold tracking-tight">{currentUser.name}</h2>
-              <p className="text-sm text-muted-foreground">{currentUser.title}</p>
-            </div>
-            <span className="mb-1 ml-auto inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-xs font-medium capitalize text-primary">
-              <ShieldCheck className="size-3.5" />
-              {currentUser.role}
-            </span>
+        >
+          <div className="mac-shadow flex size-20 items-center justify-center rounded-3xl bg-card text-2xl font-semibold text-primary ring-4 ring-card">
+            {initials(currentUser.name)}
           </div>
-
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-white">{currentUser.name}</h2>
+            <p className="text-sm text-white/80">{currentUser.title}</p>
+          </div>
+          <span className="absolute right-6 top-1/2 inline-flex -translate-y-1/2 items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-medium capitalize text-primary">
+            <ShieldCheck className="size-3.5" />
+            {currentUser.role}
+          </span>
+        </div>
+        <div className="px-6 pb-6">
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Info icon={Mail} label="Email" value={currentUser.email} />
             <Info icon={Building2} label="Department" value={currentUser.department} />
