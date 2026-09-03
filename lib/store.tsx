@@ -25,6 +25,7 @@ interface StoreValue {
   login: (username: string, password: string) => boolean
   logout: () => void
   updateDevice: (device: Device) => void
+  updateUser: (user: User) => void
   assignDevice: (deviceId: string, userId: string) => void
   unassignDevice: (deviceId: string) => void
   addTicket: (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => void
@@ -35,7 +36,7 @@ const StoreContext = createContext<StoreValue | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
-  const [users] = useState<User[]>(initialUsers)
+  const [users, setUsers] = useState<User[]>(initialUsers)
   const [devices, setDevices] = useState<Device[]>(initialDevices)
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
   const [notifications, setNotifications] = useState<Notification[]>([
@@ -79,6 +80,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const updateDevice = useCallback((device: Device) => {
     setDevices((prev) => prev.map((d) => (d.id === device.id ? device : d)))
+  }, [])
+
+  const updateUser = useCallback((user: User) => {
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)))
+    setCurrentUser((current) => current?.id === user.id ? user : current)
   }, [])
 
   const assignDevice = useCallback((deviceId: string, userId: string) => {
@@ -139,6 +145,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       updateDevice,
+      updateUser,
       assignDevice,
       unassignDevice,
       addTicket,
@@ -157,6 +164,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       updateDevice,
+      updateUser,
       assignDevice,
       unassignDevice,
       addTicket,

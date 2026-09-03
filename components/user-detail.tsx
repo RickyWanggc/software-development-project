@@ -4,11 +4,13 @@ import { useEffect, useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
 import { deviceIcons, deviceTypeLabels, initials } from "@/lib/device-ui"
 import type { User } from "@/lib/types"
-import { X, Plus, Mail, Building2, MapPin, Briefcase } from "lucide-react"
+import { X, Plus, Mail, Building2, MapPin, Briefcase, Pencil, Save } from "lucide-react"
 
 export function UserDetail({ user, onClose }: { user: User; onClose: () => void }) {
-  const { devices, currentUser, assignDevice, unassignDevice } = useStore()
+  const { devices, currentUser, assignDevice, unassignDevice, updateUser } = useStore()
   const isAdmin = currentUser?.role === "admin"
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState<User>(user)
   const [dragOver, setDragOver] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
 
@@ -58,6 +60,7 @@ export function UserDetail({ user, onClose }: { user: User; onClose: () => void 
               <span className="mt-1.5 inline-flex rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium capitalize text-secondary-foreground">
                 {user.role}
               </span>
+              {isAdmin && <button type="button" onClick={() => { setDraft(user); setEditing(true) }} className="ml-2 inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] font-medium hover:bg-muted"><Pencil className="size-3" />Edit</button>}
             </div>
           </div>
           <button
@@ -70,6 +73,10 @@ export function UserDetail({ user, onClose }: { user: User; onClose: () => void 
         </div>
 
         <div className="flex flex-col gap-6 overflow-y-auto p-5">
+          {editing && isAdmin && <form className="grid grid-cols-1 gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); updateUser(draft); setEditing(false) }}>
+            {([['name','Name'],['email','Email'],['department','Department'],['title','Title'],['location','Location']] as const).map(([key,label]) => <label key={key} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">{label}<input value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30" required /></label>)}
+            <div className="flex items-center sm:col-span-2"><button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Save className="size-4" />Save user</button></div>
+          </form>}
           {/* info */}
           <div className="grid grid-cols-2 gap-3">
             <InfoRow icon={Mail} label="Email" value={user.email} />
