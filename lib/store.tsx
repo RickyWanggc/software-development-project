@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react"
 import { initialDevices, initialTickets, initialUsers } from "./data"
-import type { Device, Notification, Ticket, TicketStatus, User } from "./types"
+import type { Device, Notification, Ticket, TicketAttachment, TicketPriority, TicketSeverity, TicketStatus, User } from "./types"
 
 interface StoreValue {
   currentUser: User | null
@@ -27,7 +27,7 @@ interface StoreValue {
   updateDevice: (device: Device) => void
   assignDevice: (deviceId: string, userId: string) => void
   unassignDevice: (deviceId: string) => void
-  addTicket: (deviceRequested: string, reason: string, productUrl?: string, productSource?: Ticket["productSource"]) => void
+  addTicket: (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => void
   setTicketStatus: (ticketId: string, status: TicketStatus) => void
 }
 
@@ -98,14 +98,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const addTicket = useCallback(
-    (deviceRequested: string, reason: string, productUrl?: string, productSource?: Ticket["productSource"]) => {
+    (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => {
       if (!currentUser) return
       setTickets((prev) => [
         {
           id: `t-${Date.now()}`,
           userId: currentUser.id,
+          deviceId,
           deviceRequested,
           reason,
+          severity,
+          priority,
+          ...(attachments?.length ? { attachments } : {}),
           ...(productUrl ? { productUrl } : {}),
           ...(productSource ? { productSource } : {}),
           status: "open",
