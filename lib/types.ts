@@ -38,11 +38,26 @@ export interface User {
 
 export type TicketStatus = "open" | "approved" | "denied"
 
+export type TicketSeverity = "low" | "medium" | "high" | "critical"
+export type TicketPriority = "low" | "medium" | "high" | "urgent"
+
+export interface TicketAttachment {
+  id: string
+  name: string
+  size: number
+  type: string
+  dataUrl: string
+}
+
 export interface Ticket {
   id: string
   userId: string
+  deviceId: string
   deviceRequested: string
   reason: string
+  severity: TicketSeverity
+  priority: TicketPriority
+  attachments?: TicketAttachment[]
   productUrl?: string
   productSource?: "ai-finder" | "inventory"
   status: TicketStatus

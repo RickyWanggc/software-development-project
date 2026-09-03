@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store"
 import { Camera, ExternalLink, Search, Sparkles, Upload } from "lucide-react"
 
 export function ProductFinder() {
-  const { addTicket } = useStore()
+  const { addTicket, currentUser, devices } = useStore()
   const [query, setQuery] = useState("")
   const [image, setImage] = useState<string | null>(null)
   const [result, setResult] = useState<{ name: string; description: string; productUrl: string } | null>(null)
@@ -29,8 +29,13 @@ export function ProductFinder() {
   }
 
   function requestProduct() {
-    if (!result) return
-    addTicket(result.name, `AI product finder request: ${result.description}`, result.productUrl, "ai-finder")
+    if (!result || !currentUser) return
+    const assignedDevice = devices.find((device) => device.assignedTo === currentUser.id)
+    if (!assignedDevice) {
+      setMessage("You need an assigned device before submitting a product request.")
+      return
+    }
+    addTicket(assignedDevice.id, result.name, `AI product finder request: ${result.description}`, "medium", "medium", undefined, result.productUrl, "ai-finder")
     setMessage("Request sent to your admin for approval."); setResult(null); setQuery(""); setImage(null)
   }
 

@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react"
 import { initialDevices, initialTickets, initialUsers } from "./data"
-import type { Device, Notification, Ticket, TicketStatus, User } from "./types"
+import type { Device, Notification, Ticket, TicketAttachment, TicketPriority, TicketSeverity, TicketStatus, User } from "./types"
 
 interface StoreValue {
   currentUser: User | null
@@ -25,9 +25,10 @@ interface StoreValue {
   login: (username: string, password: string) => boolean
   logout: () => void
   updateDevice: (device: Device) => void
+  updateUser: (user: User) => void
   assignDevice: (deviceId: string, userId: string) => void
   unassignDevice: (deviceId: string) => void
-  addTicket: (deviceRequested: string, reason: string, productUrl?: string, productSource?: Ticket["productSource"]) => void
+  addTicket: (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => void
   setTicketStatus: (ticketId: string, status: TicketStatus) => void
 }
 
@@ -35,7 +36,7 @@ const StoreContext = createContext<StoreValue | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
-  const [users] = useState<User[]>(initialUsers)
+  const [users, setUsers] = useState<User[]>(initialUsers)
   const [devices, setDevices] = useState<Device[]>(initialDevices)
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
   const [notifications, setNotifications] = useState<Notification[]>([
@@ -81,6 +82,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setDevices((prev) => prev.map((d) => (d.id === device.id ? device : d)))
   }, [])
 
+  const updateUser = useCallback((user: User) => {
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)))
+    setCurrentUser((current) => current?.id === user.id ? user : current)
+  }, [])
+
   const assignDevice = useCallback((deviceId: string, userId: string) => {
     setDevices((prev) =>
       prev.map((d) =>
@@ -98,14 +104,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const addTicket = useCallback(
-    (deviceRequested: string, reason: string, productUrl?: string, productSource?: Ticket["productSource"]) => {
+    (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => {
       if (!currentUser) return
       setTickets((prev) => [
         {
           id: `t-${Date.now()}`,
           userId: currentUser.id,
+          deviceId,
           deviceRequested,
           reason,
+          severity,
+          priority,
+          ...(attachments?.length ? { attachments } : {}),
           ...(productUrl ? { productUrl } : {}),
           ...(productSource ? { productSource } : {}),
           status: "open",
@@ -135,6 +145,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       updateDevice,
+      updateUser,
       assignDevice,
       unassignDevice,
       addTicket,
@@ -153,6 +164,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       updateDevice,
+      updateUser,
       assignDevice,
       unassignDevice,
       addTicket,

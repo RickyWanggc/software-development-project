@@ -1,9 +1,10 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
+import type { User } from "@/lib/types"
 import { deviceIcons, initials, statusMeta } from "@/lib/device-ui"
-import { Mail, Building2, MapPin, Briefcase, ShieldCheck } from "lucide-react"
+import { Mail, Building2, MapPin, Briefcase, ShieldCheck, Pencil, Save, X } from "lucide-react"
 
 const ticketStatusChip: Record<string, string> = {
   open: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
@@ -12,7 +13,9 @@ const ticketStatusChip: Record<string, string> = {
 }
 
 export function ProfilePage() {
-  const { currentUser, devices, tickets } = useStore()
+  const { currentUser, devices, tickets, updateUser } = useStore()
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState<User | null>(null)
   if (!currentUser) return null
   const isAdmin = currentUser.role === "admin"
 
@@ -69,7 +72,18 @@ export function ProfilePage() {
 
   {!isAdmin && <section className="mac-shadow rounded-2xl border border-border/70 bg-card p-5"><div className="flex items-start justify-between gap-4"><div><h3 className="font-semibold">Annual equipment allowance</h3><p className="mt-1 text-sm text-muted-foreground">Your approved equipment budget for 2026.</p></div><span className="text-xl font-semibold text-primary">${remainingAllowance.toLocaleString()}</span></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min((usedAllowance / allowance) * 100, 100)}%` }} /></div><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>${usedAllowance.toLocaleString()} used</span><span>${allowance.toLocaleString()} total</span></div></section>}
 
-  {/* assigned devices */}
+      <section className="mac-shadow rounded-2xl border border-border/70 bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div><h3 className="font-semibold">Account details</h3><p className="mt-1 text-sm text-muted-foreground">Update your profile information.</p></div>
+          {!editing && <button type="button" onClick={() => { setDraft({ ...currentUser }); setEditing(true) }} className="inline-flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-muted"><Pencil className="size-4" />Edit account</button>}
+        </div>
+        {editing && draft && <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); updateUser(draft); setEditing(false) }}>
+          {([['name','Name'],['email','Email'],['department','Department'],['title','Title'],['location','Location']] as const).map(([key,label]) => <label key={key} className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">{label}<input value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30" required /></label>)}
+          <div className="flex items-center gap-2 sm:col-span-2"><button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Save className="size-4" />Save changes</button><button type="button" onClick={() => setEditing(false)} className="inline-flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-medium hover:bg-muted"><X className="size-4" />Cancel</button></div>
+        </form>}
+      </section>
+
+      {/* assigned devices */}
       <div>
         <h3 className="mb-3 text-sm font-semibold">My Devices</h3>
         {myDevices.length > 0 ? (
