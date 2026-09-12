@@ -34,7 +34,6 @@ Administrators can:
 - Approve or deny tickets
 
 __User__
-[IT-Inventory-Tracker-User-Stories (1).docx](https://github.com/user-attachments/files/32135221/IT-Inventory-Tracker-User-Stories.1.docx)
 Users can:
 
 - Log in securely
