@@ -1,6 +1,7 @@
 **IT Inventory Tracker**
 
 ✨ Introduction ✨
+
 The IT Inventory Tracker is a web application designed to help small and medium-sized organizations efficiently manage and track IT assets such as laptops, 
 monitors, phones, keyboards, docking stations, chargers, and other equipment. 
 Many organizations still rely on spreadsheets or manual processes to track their inventory, which often leads to inaccurate records, lost equipment, 
@@ -18,12 +19,15 @@ This application provides a centralized inventory management system that allows 
 The system also allows employees to submit device requests and view their assigned equipment, helping streamline communication between users and IT staff.
 
 **🎯 Project Goal 🎯**
+
 The goal of the IT Inventory Tracker is to provide a lightweight, cost-effective inventory management solution for organizations that do not require expensive 
 enterprise asset management software. By improving visibility into IT assets and simplifying device request workflows, the system helps IT teams save time, 
 improve accountability, and maintain accurate inventory records.
 
 **📖 User Roles 📖**
+
 __Administrator__
+
 Administrators can:
 
 - Search inventory
@@ -34,6 +38,7 @@ Administrators can:
 - Approve or deny tickets
 
 __User__
+
 Users can:
 
 - Log in securely
@@ -43,29 +48,33 @@ Users can:
 - View personal profile information
 
 **✌️ Team Members ✌️**
+
 Ricky Wang
+
 Sebastian Londono Escobar
 
 **💿 Tech Stack 💿**
+
 __Frontend__
-React
-JavaScript
-HTML5
-CSS3
+- React
+- JavaScript
+- HTML5
+- CSS3
 
 **Backend**
-Node.js
-Express.js
+- Node.js
+- Express.js
 
 **Database**
-MongoDB
+- MongoDB
 
 **Development Tools**
-Git
-GitHub
-Jira
+- Git
+- GitHub
+- Jira
 
 **📌 Getting Started 📌**
+
 __Authentication & Authorization__
 - Secure user login
 - Role-based access control for Administrators and Users
@@ -98,6 +107,7 @@ __QR Code Integration__
 - Simplified inventory updates
 
 **🚀 Getting Started 🚀**
+
 __Prerequisites__
 - Node.js (Latest LTS)
 - npm
@@ -112,8 +122,10 @@ __Running the Application__
 - npm start
 
 Our [JIRA](https://ggc-team-q3ba3hvk.atlassian.net/jira/software/projects/SDPS0F2C/boards/34/backlog)
+
 Our [Flowchart](https://app.flowmapp.com/share/projects/cfa080a1-8459-4094-b9f8-86df9f4b8860/sitemap/a1fcbb3b-4016-431b-bd96-62f025a0fcef)
 
 **⚠️ License ⚠️**
+
 This project is licensed under the GNU General Public License (GPL).
 Any modifications or derivative works must also be distributed under the GPL to ensure the software remains free and accessible to all users.
