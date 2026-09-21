@@ -6,12 +6,14 @@ import { initials } from "@/lib/device-ui"
 import type { User } from "@/lib/types"
 import { SearchBar } from "./search-bar"
 import { UserDetail } from "./user-detail"
-import { ChevronRight, Laptop } from "lucide-react"
+import { ChevronRight, Laptop, UserPlus } from "lucide-react"
+import { CreateAccountForm } from "./create-account-form"
 
 export function UsersPage() {
   const { users, devices } = useStore()
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState<User | null>(null)
+  const [creating, setCreating] = useState(false)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -28,9 +30,12 @@ export function UsersPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
-        <p className="text-sm text-muted-foreground">
-          {users.length} people · open a profile to view and assign devices
-        </p>
+        <div className="flex items-start justify-between gap-4">
+          <p className="text-sm text-muted-foreground">
+            {users.length} people · open a profile to view and assign devices
+          </p>
+          <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"><UserPlus className="size-4" />Create account</button>
+        </div>
       </header>
 
       <div className="max-w-md">
@@ -82,6 +87,7 @@ export function UsersPage() {
       )}
 
       {selected && <UserDetail user={selected} onClose={() => setSelected(null)} />}
+      {creating && <CreateAccountForm onClose={() => setCreating(false)} />}
     </div>
   )
 }

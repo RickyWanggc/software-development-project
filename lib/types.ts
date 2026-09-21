@@ -45,6 +45,7 @@ export interface User {
   username: string
   password: string
   role: Role
+  status?: "active" | "inactive"
   email: string
   department: string
   title: string
