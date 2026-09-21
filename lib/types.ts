@@ -17,11 +17,26 @@ export interface Device {
   name: string
   type: DeviceType
   serialNumber: string
+  assetTag?: string
+  manufacturer?: string
   status: DeviceStatus
   assignedTo: string | null // user id
   model: string
   purchaseDate: string
+  warrantyExpirationDate?: string
+  location?: string
   notes: string
+}
+
+export interface AssignmentEvent {
+  id: string
+  deviceId: string
+  deviceName: string
+  userId: string
+  userName: string
+  action: "assigned" | "unassigned"
+  performedBy: string
+  createdAt: string
 }
 
 export interface User {
