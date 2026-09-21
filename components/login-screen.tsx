@@ -2,13 +2,16 @@
 
 import { useState } from "react"
 import { useStore } from "@/lib/store"
-import { Boxes, Lock, User2, ArrowRight } from "lucide-react"
+import { Boxes, Lock, User2, ArrowRight, KeyRound } from "lucide-react"
 
 export function LoginScreen() {
-  const { login } = useStore()
+  const { login, resetPassword } = useStore()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState(false)
+  const [recoveryOpen, setRecoveryOpen] = useState(false)
+  const [recovery, setRecovery] = useState({ username: "", email: "" })
+  const [recoveryMessage, setRecoveryMessage] = useState("")
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -91,6 +94,12 @@ export function LoginScreen() {
             <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
           </button>
         </form>
+
+        <button type="button" onClick={() => { setRecoveryOpen(true); setRecoveryMessage("") }} className="mt-4 w-full text-center text-xs font-medium text-primary hover:underline"><KeyRound className="mr-1 inline size-3.5" />Forgot password?</button>
+
+        {recoveryOpen && <form onSubmit={(event) => { event.preventDefault(); const ok = resetPassword(recovery.username, recovery.email); setRecoveryMessage(ok ? "Password reset. Use the temporary password: welcome123" : "We could not match that username and email.") }} className="mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-card/60 p-3">
+          <p className="text-xs font-medium">Account recovery</p><input required placeholder="Username" value={recovery.username} onChange={(event) => setRecovery({ ...recovery, username: event.target.value })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none" /><input required type="email" placeholder="Email address" value={recovery.email} onChange={(event) => setRecovery({ ...recovery, email: event.target.value })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none" /><button className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground">Reset password</button>{recoveryMessage && <p className="text-xs text-muted-foreground">{recoveryMessage}</p>}
+        </form>}
 
         <div className="mt-6 border-t border-border/60 pt-4">
           <p className="mb-2 text-center text-xs text-muted-foreground">

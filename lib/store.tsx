@@ -70,7 +70,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     (username: string, password: string) => {
       const match = users.find(
-        (u) => u.username.toLowerCase() === username.trim().toLowerCase() && u.password === password,
+        (u) => u.status !== "inactive" && u.username.toLowerCase() === username.trim().toLowerCase() && u.password === password,
       )
       if (match) {
         setCurrentUser(match)
@@ -86,7 +86,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const createUser = useCallback((user: Omit<User, "id">) => {
     if (currentUser?.role !== "admin") return false
     if (users.some((item) => item.username.toLowerCase() === user.username.trim().toLowerCase() || item.email.toLowerCase() === user.email.trim().toLowerCase())) return false
-    setUsers((prev) => [...prev, { ...user, id: `u-${Date.now()}` }])
+    setUsers((prev) => [...prev, { ...user, id: `u-${Date.now()}`, status: user.status ?? "active" }])
     return true
   }, [currentUser, users])
 
