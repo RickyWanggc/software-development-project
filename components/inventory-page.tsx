@@ -6,6 +6,7 @@ import { deviceIcons, deviceTypeLabels, initials, statusMeta } from "@/lib/devic
 import type { Device } from "@/lib/types"
 import { SearchBar } from "./search-bar"
 import { DeviceDetail } from "./device-detail"
+import { AddDeviceForm } from "./add-device-form"
 
 export function InventoryPage() {
   const { devices, users, currentUser } = useStore()
@@ -13,6 +14,7 @@ export function InventoryPage() {
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState<Device | null>(null)
   const [category, setCategory] = useState<"all" | "laptops" | "chargers" | "essentials">("all")
+  const [addingDevice, setAddingDevice] = useState(false)
 
   const categoryTypes: Record<Exclude<typeof category, "all">, Device["type"][]> = {
     laptops: ["laptop"],
@@ -40,9 +42,12 @@ export function InventoryPage() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Inventory</h1>
-        <p className="text-sm text-muted-foreground">
-          {isAdmin ? `${devices.length} devices tracked · ${devices.filter((d) => d.status === "available").length} available` : "Browse available workplace essentials and request what you need."}
-        </p>
+        <div className="flex items-start justify-between gap-4">
+          <p className="text-sm text-muted-foreground">
+            {isAdmin ? `${devices.length} devices tracked · ${devices.filter((d) => d.status === "available").length} available` : "Browse available workplace essentials and request what you need."}
+          </p>
+          {isAdmin && <button type="button" onClick={() => setAddingDevice(true)} className="rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90">Add device</button>}
+        </div>
         <div className="flex flex-wrap gap-2 pt-3" aria-label="Inventory categories">
           {([
             ["all", "All inventory"],
@@ -137,6 +142,7 @@ export function InventoryPage() {
       {selectedLive && (
         <DeviceDetail device={selectedLive} onClose={() => setSelected(null)} />
       )}
+      {addingDevice && <AddDeviceForm onClose={() => setAddingDevice(false)} />}
     </div>
   )
 }

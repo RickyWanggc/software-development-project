@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react"
 import { initialDevices, initialTickets, initialUsers } from "./data"
-import type { Device, Notification, Ticket, TicketAttachment, TicketPriority, TicketSeverity, TicketStatus, User } from "./types"
+import type { AssignmentEvent, Device, Notification, Ticket, TicketAttachment, TicketPriority, TicketSeverity, TicketStatus, User } from "./types"
 
 interface StoreValue {
   currentUser: User | null
@@ -26,8 +26,12 @@ interface StoreValue {
   logout: () => void
   updateDevice: (device: Device) => void
   updateUser: (user: User) => void
+  createUser: (user: Omit<User, "id">) => boolean
+  resetPassword: (username: string, email: string) => boolean
+  addDevice: (device: Device) => boolean
   assignDevice: (deviceId: string, userId: string) => void
   unassignDevice: (deviceId: string) => void
+  assignmentEvents: AssignmentEvent[]
   addTicket: (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => void
   setTicketStatus: (ticketId: string, status: TicketStatus) => void
 }
@@ -39,6 +43,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<User[]>(initialUsers)
   const [devices, setDevices] = useState<Device[]>(initialDevices)
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
+  const [assignmentEvents, setAssignmentEvents] = useState<AssignmentEvent[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([
     { id: "n-1", role: "admin", title: "New ticket submitted", message: "Studio Display requested by Priya Nair.", createdAt: "Today, 9:42 AM", read: false },
     { id: "n-2", role: "admin", title: "Device assigned", message: "MacBook Pro 16\" assigned to Jordan Lee.", createdAt: "Yesterday", read: true },
@@ -78,6 +83,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => setCurrentUser(null), [])
 
+  const createUser = useCallback((user: Omit<User, "id">) => {
+    if (currentUser?.role !== "admin") return false
+    if (users.some((item) => item.username.toLowerCase() === user.username.trim().toLowerCase() || item.email.toLowerCase() === user.email.trim().toLowerCase())) return false
+    setUsers((prev) => [...prev, { ...user, id: `u-${Date.now()}` }])
+    return true
+  }, [currentUser, users])
+
+  const resetPassword = useCallback((username: string, email: string) => {
+    const match = users.find((user) => user.username.toLowerCase() === username.trim().toLowerCase() && user.email.toLowerCase() === email.trim().toLowerCase())
+    if (!match) return false
+    setUsers((prev) => prev.map((user) => user.id === match.id ? { ...user, password: "welcome123" } : user))
+    return true
+  }, [users])
+
+  const addDevice = useCallback((device: Device) => {
+    if (currentUser?.role !== "admin") return false
+    if (devices.some((item) => item.serialNumber === device.serialNumber || (device.assetTag && item.assetTag === device.assetTag))) return false
+    setDevices((prev) => [{ ...device, status: device.status || "available", assignedTo: null }, ...prev])
+    return true
+  }, [currentUser, devices])
+
   const updateDevice = useCallback((device: Device) => {
     setDevices((prev) => prev.map((d) => (d.id === device.id ? device : d)))
   }, [])
@@ -96,12 +122,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const unassignDevice = useCallback((deviceId: string) => {
-    setDevices((prev) =>
-      prev.map((d) =>
-        d.id === deviceId ? { ...d, assignedTo: null, status: "available" } : d,
-      ),
-    )
-  }, [])
+    const device = devices.find((item) => item.id === deviceId)
+    if (!device || currentUser?.role !== "admin") return
+    const affectedUser = device.assignedTo ? users.find((user) => user.id === device.assignedTo) : null
+    setDevices((prev) => prev.map((item) => item.id === deviceId ? { ...item, assignedTo: null, status: "available" } : item))
+    setAssignmentEvents((prev) => [{ id: `assignment-${Date.now()}`, deviceId, deviceName: device.name, userId: affectedUser?.id ?? "", userName: affectedUser?.name ?? "", action: "unassigned", performedBy: currentUser.name, createdAt: new Date().toISOString() }, ...prev])
+    if (affectedUser) setNotifications((prev) => [{ id: `notification-${Date.now()}`, role: "user", title: "Device unassigned", message: `${device.name} is now available in inventory.`, createdAt: "Just now", read: false }, ...prev])
+  }, [currentUser, devices, users])
 
   const addTicket = useCallback(
     (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => {
@@ -146,8 +173,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       logout,
       updateDevice,
       updateUser,
+      createUser,
+      resetPassword,
+      addDevice,
       assignDevice,
       unassignDevice,
+      assignmentEvents,
       addTicket,
       setTicketStatus,
     }),
@@ -165,8 +196,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       logout,
       updateDevice,
       updateUser,
+      createUser,
+      resetPassword,
+      addDevice,
       assignDevice,
       unassignDevice,
+      assignmentEvents,
       addTicket,
       setTicketStatus,
     ],
