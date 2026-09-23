@@ -8,13 +8,22 @@ export function CreateAccountForm({ onClose }: { onClose: () => void }) {
   const { createUser } = useStore()
   const [form, setForm] = useState({ username: "", firstName: "", lastName: "", email: "", department: "", title: "", location: "", role: "user" as Role, password: "" })
   const [error, setError] = useState("")
+  const [loading, setLoading] = useState(false)
   const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }))
-  function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (Object.values(form).some((value) => !value.trim())) { setError("Complete every required field."); return }
-    const created = createUser({ ...form, name: `${form.firstName} ${form.lastName}` })
-    if (!created) { setError("Username or email already exists."); return }
-    onClose()
+    setLoading(true)
+    setError("")
+    try {
+      const created = await createUser({ ...form, name: `${form.firstName} ${form.lastName}` })
+      if (!created) { setError("Username or email already exists, or creation failed."); return }
+      onClose()
+    } catch {
+      setError("An error occurred while creating the account.")
+    } finally {
+      setLoading(false)
+    }
   }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" onMouseDown={onClose}>
     <form onSubmit={submit} onMouseDown={(event) => event.stopPropagation()} className="mac-glass-strong mac-shadow-lg max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/20 p-6">
@@ -24,7 +33,7 @@ export function CreateAccountForm({ onClose }: { onClose: () => void }) {
         <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">Role<select value={form.role} onChange={(event) => update("role", event.target.value)} className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"><option value="user">User</option><option value="admin">Admin</option></select></label>
       </div>
       {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-      <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-xl px-4 py-2 text-sm hover:bg-muted">Cancel</button><button className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Create account</button></div>
+      <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-xl px-4 py-2 text-sm hover:bg-muted">Cancel</button><button type="submit" disabled={loading} className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-70">{loading ? "Creating..." : "Create account"}</button></div>
     </form>
   </div>
 }

@@ -2,21 +2,32 @@
 
 import { useState } from "react"
 import { useStore } from "@/lib/store"
-import { Boxes, Lock, User2, ArrowRight, KeyRound } from "lucide-react"
+import { Boxes, Lock, User2, ArrowRight, KeyRound, Loader2 } from "lucide-react"
+import { auth } from "@/lib/firebase"
+import { sendPasswordResetEmail } from "firebase/auth"
 
 export function LoginScreen() {
   const { login, resetPassword } = useStore()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const [recovery, setRecovery] = useState({ username: "", email: "" })
   const [recoveryMessage, setRecoveryMessage] = useState("")
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
-    const ok = login(username, password)
-    if (!ok) setError(true)
+    setLoading(true)
+    setError(false)
+    try {
+      const ok = await login(username, password)
+      if (!ok) setError(true)
+    } catch {
+      setError(true)
+    } finally {
+      setLoading(false)
+    }
   }
 
   function quickFill(u: string, p: string) {
@@ -59,8 +70,8 @@ export function LoginScreen() {
                 setUsername(e.target.value)
                 setError(false)
               }}
-              placeholder="Username"
-              autoComplete="username"
+              placeholder="Email or Username"
+              autoComplete="username email"
               className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
           </label>
@@ -82,42 +93,82 @@ export function LoginScreen() {
 
           {error && (
             <p className="text-center text-sm text-destructive">
-              Incorrect username or password.
+              Incorrect email, username, or password.
             </p>
           )}
 
           <button
             type="submit"
-            className="mac-shadow group mt-1 flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-medium text-primary-foreground transition-all hover:brightness-110 active:scale-[0.98]"
+            disabled={loading}
+            className="mac-shadow group mt-1 flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-medium text-primary-foreground transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-70"
           >
-            Sign In
-            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            {loading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Signing In...
+              </>
+            ) : (
+              <>
+                Sign In
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+              </>
+            )}
           </button>
         </form>
 
-        <button type="button" onClick={() => { setRecoveryOpen(true); setRecoveryMessage("") }} className="mt-4 w-full text-center text-xs font-medium text-primary hover:underline"><KeyRound className="mr-1 inline size-3.5" />Forgot password?</button>
+        <button type="button" onClick={() => { setRecoveryOpen(!recoveryOpen); setRecoveryMessage("") }} className="mt-4 w-full text-center text-xs font-medium text-primary hover:underline"><KeyRound className="mr-1 inline size-3.5" />Forgot password?</button>
 
-        {recoveryOpen && <form onSubmit={(event) => { event.preventDefault(); const ok = resetPassword(recovery.username, recovery.email); setRecoveryMessage(ok ? "Password reset. Use the temporary password: welcome123" : "We could not match that username and email.") }} className="mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-card/60 p-3">
-          <p className="text-xs font-medium">Account recovery</p><input required placeholder="Username" value={recovery.username} onChange={(event) => setRecovery({ ...recovery, username: event.target.value })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none" /><input required type="email" placeholder="Email address" value={recovery.email} onChange={(event) => setRecovery({ ...recovery, email: event.target.value })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none" /><button className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground">Reset password</button>{recoveryMessage && <p className="text-xs text-muted-foreground">{recoveryMessage}</p>}
-        </form>}
+        {recoveryOpen && (
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault()
+              if (recovery.email.includes("@")) {
+                try {
+                  await sendPasswordResetEmail(auth, recovery.email.trim())
+                  setRecoveryMessage("Password reset email sent! Check your inbox.")
+                  return
+                } catch {
+                  // Fall back to local reset
+                }
+              }
+              const ok = resetPassword(recovery.username, recovery.email)
+              setRecoveryMessage(ok ? "Password reset. Use temporary password: welcome123" : "Could not find an account with that email/username.")
+            }}
+            className="mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-card/60 p-3"
+          >
+            <p className="text-xs font-medium">Account recovery</p>
+            <input placeholder="Username (optional)" value={recovery.username} onChange={(event) => setRecovery({ ...recovery, username: event.target.value })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none" />
+            <input required type="email" placeholder="Email address" value={recovery.email} onChange={(event) => setRecovery({ ...recovery, email: event.target.value })} className="rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none" />
+            <button className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground">Send Reset Link</button>
+            {recoveryMessage && <p className="text-xs text-muted-foreground">{recoveryMessage}</p>}
+          </form>
+        )}
 
         <div className="mt-6 border-t border-border/60 pt-4">
           <p className="mb-2 text-center text-xs text-muted-foreground">
-            Demo accounts — tap to fill
+            Quick accounts — tap to fill
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2">
             <button
-              onClick={() => quickFill("admin", "admin")}
-              className="flex-1 rounded-lg bg-card/70 px-3 py-2 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+              onClick={() => quickFill("rwang1@ggc.edu", "")}
+              className="rounded-lg border border-primary/20 bg-primary/10 px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
             >
-              Admin
+              Ricky (Admin) - rwang1@ggc.edu
             </button>
-            <button
-              onClick={() => quickFill("user", "user")}
-              className="flex-1 rounded-lg bg-card/70 px-3 py-2 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              User
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() => quickFill("admin", "admin")}
+                className="flex-1 rounded-lg bg-card/70 px-3 py-2 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                Demo Admin
+              </button>
+              <button
+                onClick={() => quickFill("user", "user")}
+                className="flex-1 rounded-lg bg-card/70 px-3 py-2 text-xs font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                Demo User
+              </button>
+            </div>
           </div>
         </div>
       </div>
