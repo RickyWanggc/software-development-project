@@ -66,7 +66,7 @@ __Frontend__
 - Express.js
 
 **Database**
-- MongoDB
+- Firebase
 
 **Development Tools**
 - Git
