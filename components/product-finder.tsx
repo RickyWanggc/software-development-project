@@ -5,7 +5,7 @@ import { useStore } from "@/lib/store"
 import { Camera, ExternalLink, Search, Sparkles, Upload } from "lucide-react"
 
 export function ProductFinder() {
-  const { addTicket, currentUser, devices } = useStore()
+  const { addTicket, currentUser, devices, logAiSearch } = useStore()
   const [query, setQuery] = useState("")
   const [image, setImage] = useState<string | null>(null)
   const [result, setResult] = useState<{ name: string; description: string; productUrl: string } | null>(null)
@@ -20,6 +20,7 @@ export function ProductFinder() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error)
       setResult(data)
+      await logAiSearch(query || "Image product search", data ? 1 : 0)
     } catch (error) { setMessage(error instanceof Error ? error.message : "Something went wrong.") } finally { setLoading(false) }
   }
 

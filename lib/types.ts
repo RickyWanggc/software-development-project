@@ -82,9 +82,48 @@ export interface Ticket {
 
 export interface Notification {
   id: string
-  role: Role
+  role?: Role | "all"
+  targetUserId?: string
   title: string
   message: string
+  type?: string
   createdAt: string
   read: boolean
+}
+
+export type ActivityActionType =
+  | "DEVICE_CREATED"
+  | "DEVICE_UPDATED"
+  | "DEVICE_DELETED"
+  | "DEVICE_ASSIGNED"
+  | "DEVICE_UNASSIGNED"
+  | "DEVICE_STATUS_CHANGED"
+  | "USER_CREATED"
+  | "USER_UPDATED"
+  | "USER_ROLE_CHANGED"
+  | "ACCOUNT_DISABLED"
+  | "ACCOUNT_ENABLED"
+  | "LOGIN"
+  | "LOGOUT"
+  | "AI_SEARCH"
+  | string
+
+export interface ActivityLog {
+  id: string
+  actionType: ActivityActionType
+  entityType: "device" | "user" | "auth" | "ai_search" | string
+  entityId: string
+  entityName?: string
+  userId: string
+  userName: string
+  userEmail: string
+  timestamp: string // ISO string or human string
+  details: {
+    previousValues?: Record<string, any>
+    newValues?: Record<string, any>
+    query?: string
+    resultCount?: number
+    summary?: string
+    [key: string]: any
+  }
 }
