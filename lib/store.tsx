@@ -9,8 +9,42 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import { initialDevices, initialTickets, initialUsers } from "./data"
-import type { AssignmentEvent, Device, Notification, Ticket, TicketAttachment, TicketPriority, TicketSeverity, TicketStatus, User } from "./types"
+import { initialActivityLogs, initialDevices, initialTickets, initialUsers } from "./data"
+import type {
+  ActivityActionType,
+  ActivityLog,
+  AssignmentEvent,
+  Device,
+  DeviceStatus,
+  Notification,
+  Role,
+  Ticket,
+  TicketAttachment,
+  TicketPriority,
+  TicketSeverity,
+  TicketStatus,
+  User,
+} from "./types"
+import { auth, db, firebaseConfig } from "./firebase"
+import {
+  signInWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  getAuth,
+} from "firebase/auth"
+import { initializeApp, getApps } from "firebase/app"
+import {
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  collection,
+  onSnapshot,
+  addDoc,
+  serverTimestamp,
+  updateDoc,
+} from "firebase/firestore"
 
 interface StoreValue {
   currentUser: User | null
@@ -18,22 +52,53 @@ interface StoreValue {
   devices: Device[]
   tickets: Ticket[]
   notifications: Notification[]
+  activityLogs: ActivityLog[]
   theme: "light" | "dark"
-  markNotificationRead: (id: string) => void
-  markAllNotificationsRead: () => void
+  markNotificationRead: (id: string) => Promise<void>
+  markAllNotificationsRead: () => Promise<void>
   toggleTheme: () => void
-  login: (username: string, password: string) => boolean
-  logout: () => void
-  updateDevice: (device: Device) => void
-  updateUser: (user: User) => void
-  createUser: (user: Omit<User, "id">) => boolean
+  login: (username: string, password: string) => Promise<boolean>
+  logout: () => Promise<void>
+  updateDevice: (device: Device) => Promise<boolean>
+  deleteDevice: (deviceId: string) => Promise<boolean>
+  updateUser: (user: User) => Promise<boolean>
+  createUser: (user: Omit<User, "id">) => Promise<boolean>
   resetPassword: (username: string, email: string) => boolean
-  addDevice: (device: Device) => boolean
-  assignDevice: (deviceId: string, userId: string) => void
-  unassignDevice: (deviceId: string) => void
+  addDevice: (device: Device) => Promise<boolean>
+  assignDevice: (deviceId: string, userId: string) => Promise<void>
+  unassignDevice: (deviceId: string) => Promise<void>
   assignmentEvents: AssignmentEvent[]
-  addTicket: (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => void
+  addTicket: (
+    deviceId: string,
+    deviceRequested: string,
+    reason: string,
+    severity: TicketSeverity,
+    priority: TicketPriority,
+    attachments?: TicketAttachment[],
+    productUrl?: string,
+    productSource?: Ticket["productSource"]
+  ) => void
   setTicketStatus: (ticketId: string, status: TicketStatus) => void
+  logActivity: (
+    log: Omit<ActivityLog, "id" | "timestamp" | "userId" | "userName" | "userEmail"> & {
+      userId?: string
+      userName?: string
+      userEmail?: string
+      timestamp?: string
+    }
+  ) => Promise<void>
+  logAiSearch: (query: string, resultCount: number) => Promise<void>
+  addNotification: (notif: {
+    title: string
+    message: string
+    type?: string
+    role?: Role | "all"
+    targetUserId?: string
+  }) => Promise<void>
+  selectedDeviceForModal: Device | null
+  setSelectedDeviceForModal: (device: Device | null) => void
+  selectedUserForModal: User | null
+  setSelectedUserForModal: (user: User | null) => void
 }
 
 const StoreContext = createContext<StoreValue | null>(null)
@@ -43,19 +108,45 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<User[]>(initialUsers)
   const [devices, setDevices] = useState<Device[]>(initialDevices)
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(initialActivityLogs)
   const [assignmentEvents, setAssignmentEvents] = useState<AssignmentEvent[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([
-    { id: "n-1", role: "admin", title: "New ticket submitted", message: "Studio Display requested by Priya Nair.", createdAt: "Today, 9:42 AM", read: false },
-    { id: "n-2", role: "admin", title: "Device assigned", message: "MacBook Pro 16\" assigned to Jordan Lee.", createdAt: "Yesterday", read: true },
-    { id: "n-3", role: "user", title: "Request approved", message: "Your MacBook Air request was approved.", createdAt: "Today, 8:15 AM", read: false },
-    { id: "n-4", role: "user", title: "Device assigned", message: "A device has been assigned to your account.", createdAt: "Aug 28", read: true },
+    {
+      id: "n-1",
+      role: "admin",
+      title: "New ticket submitted",
+      message: "Studio Display requested by Priya Nair.",
+      createdAt: "Today, 9:42 AM",
+      read: false,
+    },
+    {
+      id: "n-2",
+      role: "admin",
+      title: "Device assigned",
+      message: 'MacBook Pro 16" assigned to Jordan Lee.',
+      createdAt: "Yesterday",
+      read: true,
+    },
+    {
+      id: "n-3",
+      role: "user",
+      title: "Request approved",
+      message: "Your MacBook Air request was approved.",
+      createdAt: "Today, 8:15 AM",
+      read: false,
+    },
+    {
+      id: "n-4",
+      role: "user",
+      title: "Device assigned",
+      message: "A device has been assigned to your account.",
+      createdAt: "Aug 28",
+      read: true,
+    },
   ])
   const [theme, setTheme] = useState<"light" | "dark">("light")
-
-  const markNotificationRead = useCallback((id: string) => {
-    setNotifications((prev) => prev.map((notification) => notification.id === id ? { ...notification, read: true } : notification))
-  }, [])
-  const markAllNotificationsRead = useCallback(() => setNotifications((prev) => prev.map((notification) => ({ ...notification, read: true }))), [])
+  const [selectedDeviceForModal, setSelectedDeviceForModal] = useState<Device | null>(null)
+  const [selectedUserForModal, setSelectedUserForModal] = useState<User | null>(null)
 
   useEffect(() => {
     const root = document.documentElement
@@ -67,71 +158,894 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setTheme((t) => (t === "light" ? "dark" : "light"))
   }, [])
 
-  const login = useCallback(
-    (username: string, password: string) => {
-      const match = users.find(
-        (u) => u.status !== "inactive" && u.username.toLowerCase() === username.trim().toLowerCase() && u.password === password,
-      )
-      if (match) {
-        setCurrentUser(match)
-        return true
+  // -------------------------------------------------------------
+  // Activity Logging Helper
+  // -------------------------------------------------------------
+  const logActivity = useCallback(
+    async (
+      log: Omit<ActivityLog, "id" | "timestamp" | "userId" | "userName" | "userEmail"> & {
+        userId?: string
+        userName?: string
+        userEmail?: string
+        timestamp?: string
       }
-      return false
+    ): Promise<void> => {
+      const actUserId = log.userId || currentUser?.id || "system"
+      const actUserName = log.userName || currentUser?.name || "System"
+      const actUserEmail = log.userEmail || currentUser?.email || "system@inventory.app"
+      const nowIso = log.timestamp || new Date().toISOString()
+
+      const newLogItem: ActivityLog = {
+        id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        actionType: log.actionType,
+        entityType: log.entityType,
+        entityId: log.entityId,
+        entityName: log.entityName || "",
+        userId: actUserId,
+        userName: actUserName,
+        userEmail: actUserEmail,
+        timestamp: nowIso,
+        details: log.details || {},
+      }
+
+      // Optimistic local state update
+      setActivityLogs((prev) => [newLogItem, ...prev.filter((item) => item.id !== newLogItem.id)])
+
+      // Firestore persistence in 'activityLogs' collection
+      try {
+        await addDoc(collection(db, "activityLogs"), {
+          actionType: log.actionType,
+          entityType: log.entityType,
+          entityId: log.entityId,
+          entityName: log.entityName || "",
+          userId: actUserId,
+          userName: actUserName,
+          userEmail: actUserEmail,
+          timestamp: serverTimestamp(),
+          timestampIso: nowIso,
+          details: log.details || {},
+        })
+      } catch (err) {
+        console.warn("Firestore activityLogs addDoc note:", err)
+      }
     },
-    [users],
+    [currentUser]
   )
 
-  const logout = useCallback(() => setCurrentUser(null), [])
+  // -------------------------------------------------------------
+  // Notification Creation Helper
+  // -------------------------------------------------------------
+  const addNotification = useCallback(
+    async (notif: {
+      title: string
+      message: string
+      type?: string
+      role?: Role | "all"
+      targetUserId?: string
+    }): Promise<void> => {
+      const newNotifItem: Notification = {
+        id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        title: notif.title,
+        message: notif.message,
+        type: notif.type || "info",
+        read: false,
+        role: notif.role || "all",
+        targetUserId: notif.targetUserId,
+        createdAt: "Just now",
+      }
 
-  const createUser = useCallback((user: Omit<User, "id">) => {
-    if (currentUser?.role !== "admin") return false
-    if (users.some((item) => item.username.toLowerCase() === user.username.trim().toLowerCase() || item.email.toLowerCase() === user.email.trim().toLowerCase())) return false
-    setUsers((prev) => [...prev, { ...user, id: `u-${Date.now()}`, status: user.status ?? "active" }])
-    return true
-  }, [currentUser, users])
+      setNotifications((prev) => [newNotifItem, ...prev])
+
+      try {
+        await addDoc(collection(db, "notifications"), {
+          title: notif.title,
+          message: notif.message,
+          type: notif.type || "info",
+          read: false,
+          role: notif.role || "all",
+          targetUserId: notif.targetUserId || null,
+          createdAt:
+            new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
+            " · " +
+            new Date().toLocaleDateString(),
+          timestamp: serverTimestamp(),
+        })
+      } catch (err) {
+        console.warn("Firestore notifications addDoc note:", err)
+      }
+    },
+    []
+  )
+
+  const markNotificationRead = useCallback(async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((notification) =>
+        notification.id === id ? { ...notification, read: true } : notification
+      )
+    )
+    try {
+      await updateDoc(doc(db, "notifications", id), { read: true })
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  const markAllNotificationsRead = useCallback(async () => {
+    setNotifications((prev) => prev.map((notification) => ({ ...notification, read: true })))
+  }, [])
+
+  // -------------------------------------------------------------
+  // AI Search Logger
+  // -------------------------------------------------------------
+  const logAiSearch = useCallback(
+    async (query: string, resultCount: number): Promise<void> => {
+      await logActivity({
+        actionType: "AI_SEARCH",
+        entityType: "ai_search",
+        entityId: `search-${Date.now()}`,
+        entityName: "AI Product Finder",
+        details: {
+          query,
+          resultCount,
+          summary: `${currentUser?.name || "User"} searched: "${query}" (${resultCount} result${resultCount === 1 ? "" : "s"})`,
+        },
+      })
+    },
+    [currentUser, logActivity]
+  )
+
+  // -------------------------------------------------------------
+  // Listen to Firebase Auth state changes
+  // -------------------------------------------------------------
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (fbUser) {
+        try {
+          let userDoc = await getDoc(doc(db, "Users", fbUser.uid))
+          if (!userDoc.exists()) {
+            userDoc = await getDoc(doc(db, "users", fbUser.uid))
+          }
+
+          let userData = userDoc.exists() ? userDoc.data() : null
+
+          if (!userData) {
+            const isAdmin = fbUser.email?.toLowerCase() === "rwang1@ggc.edu"
+            userData = {
+              name: fbUser.displayName || (isAdmin ? "Ricky Wang" : fbUser.email?.split("@")[0] || "User"),
+              email: fbUser.email || "",
+              role: isAdmin ? "admin" : "user",
+              department: isAdmin ? "IT" : "General",
+              title: isAdmin ? "IT Administrator" : "Staff",
+              location: "Main Office",
+              status: "active",
+            }
+            try {
+              await setDoc(doc(db, "Users", fbUser.uid), userData)
+            } catch (e) {
+              console.warn("Initial Firestore write note:", e)
+            }
+          }
+
+          const rawRole = userData.role || userData.Role || "user"
+          const role = (String(rawRole).toLowerCase() === "admin" ? "admin" : "user") as Role
+
+          const mappedUser: User = {
+            id: fbUser.uid,
+            name: userData.name || fbUser.displayName || fbUser.email?.split("@")[0] || "User",
+            username: userData.username || fbUser.email?.split("@")[0] || "user",
+            password: "",
+            email: fbUser.email || userData.email || "",
+            role,
+            status: userData.status || "active",
+            department: userData.department || "IT",
+            title: userData.title || (role === "admin" ? "IT Administrator" : "Staff"),
+            location: userData.location || "Main Office",
+          }
+          setCurrentUser(mappedUser)
+        } catch (err) {
+          console.error("Error loading user profile:", err)
+        }
+      } else {
+        setCurrentUser((curr) => (curr && !curr.id.startsWith("u-") ? null : curr))
+      }
+    })
+
+    return () => unsubscribe()
+  }, [])
+
+  // -------------------------------------------------------------
+  // Real-time Firestore Sync: Users collection
+  // -------------------------------------------------------------
+  useEffect(() => {
+    const unsubUsers = onSnapshot(
+      collection(db, "Users"),
+      (snapshot) => {
+        if (!snapshot.empty) {
+          const firestoreUsers: User[] = snapshot.docs.map((d) => {
+            const data = d.data()
+            const rawRole = data.role || data.Role || "user"
+            const role = (String(rawRole).toLowerCase() === "admin" ? "admin" : "user") as Role
+            return {
+              id: d.id,
+              name: data.name || data.email?.split("@")[0] || "User",
+              username: data.username || data.email?.split("@")[0] || "user",
+              password: "",
+              role,
+              status: data.status || "active",
+              email: data.email || "",
+              department: data.department || "IT",
+              title: data.title || (role === "admin" ? "Administrator" : "Staff"),
+              location: data.location || "Main Office",
+            }
+          })
+
+          setUsers((prev) => {
+            const merged = [...prev]
+            for (const fu of firestoreUsers) {
+              const idx = merged.findIndex(
+                (u) =>
+                  u.id === fu.id ||
+                  (u.email && fu.email && u.email.toLowerCase() === fu.email.toLowerCase())
+              )
+              if (idx >= 0) {
+                merged[idx] = { ...merged[idx], ...fu }
+              } else {
+                merged.push(fu)
+              }
+            }
+            return merged
+          })
+        }
+      },
+      (error) => {
+        console.warn("Firestore Users listener note:", error)
+      }
+    )
+
+    return () => unsubUsers()
+  }, [])
+
+  // -------------------------------------------------------------
+  // Real-time Firestore Sync: devices collection
+  // -------------------------------------------------------------
+  useEffect(() => {
+    const unsubDevices = onSnapshot(
+      collection(db, "devices"),
+      async (snapshot) => {
+        if (!snapshot.empty) {
+          const firestoreDevices: Device[] = snapshot.docs.map((d) => {
+            const data = d.data() as Device
+            return {
+              ...data,
+              id: d.id,
+            }
+          })
+          setDevices(firestoreDevices)
+        } else {
+          // Seed devices if collection is brand new
+          try {
+            for (const d of initialDevices) {
+              await setDoc(doc(db, "devices", d.id), d)
+            }
+          } catch (e) {
+            console.warn("Could not seed initial devices:", e)
+          }
+        }
+      },
+      (error) => {
+        console.warn("Firestore Devices listener note:", error)
+      }
+    )
+    return () => unsubDevices()
+  }, [])
+
+  // -------------------------------------------------------------
+  // Real-time Firestore Sync: activityLogs collection
+  // -------------------------------------------------------------
+  useEffect(() => {
+    const unsubLogs = onSnapshot(
+      collection(db, "activityLogs"),
+      async (snapshot) => {
+        if (!snapshot.empty) {
+          const logs: ActivityLog[] = snapshot.docs.map((docSnap) => {
+            const data = docSnap.data()
+            let ts = data.timestamp
+            if (ts?.toDate) {
+              ts = ts.toDate().toISOString()
+            } else if (data.timestampIso) {
+              ts = data.timestampIso
+            } else if (typeof ts !== "string") {
+              ts = new Date().toISOString()
+            }
+            return {
+              id: docSnap.id,
+              actionType: data.actionType || "INFO",
+              entityType: data.entityType || "general",
+              entityId: data.entityId || "",
+              entityName: data.entityName || "",
+              userId: data.userId || "",
+              userName: data.userName || "System",
+              userEmail: data.userEmail || "",
+              timestamp: ts,
+              details: data.details || {},
+            }
+          })
+          logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+          setActivityLogs(logs)
+        } else {
+          try {
+            for (const l of initialActivityLogs) {
+              await setDoc(doc(db, "activityLogs", l.id), {
+                ...l,
+                timestamp: serverTimestamp(),
+                timestampIso: l.timestamp,
+              })
+            }
+          } catch (e) {
+            console.warn("Could not seed activity logs:", e)
+          }
+        }
+      },
+      (error) => {
+        console.warn("Firestore activityLogs listener note:", error)
+      }
+    )
+    return () => unsubLogs()
+  }, [])
+
+  // -------------------------------------------------------------
+  // Real-time Firestore Sync: notifications collection
+  // -------------------------------------------------------------
+  useEffect(() => {
+    const unsubNotifs = onSnapshot(
+      collection(db, "notifications"),
+      (snapshot) => {
+        if (!snapshot.empty) {
+          const notifs: Notification[] = snapshot.docs.map((docSnap) => {
+            const data = docSnap.data()
+            return {
+              id: docSnap.id,
+              title: data.title || "Notification",
+              message: data.message || "",
+              type: data.type || "info",
+              read: Boolean(data.read),
+              createdAt: data.createdAt || "Recently",
+              role: data.role || "all",
+              targetUserId: data.targetUserId,
+            }
+          })
+          setNotifications(notifs)
+        }
+      },
+      (error) => {
+        console.warn("Firestore notifications listener note:", error)
+      }
+    )
+    return () => unsubNotifs()
+  }, [])
+
+  // -------------------------------------------------------------
+  // Auth Operations with Logging
+  // -------------------------------------------------------------
+  const login = useCallback(
+    async (usernameOrEmail: string, password: string): Promise<boolean> => {
+      const input = usernameOrEmail.trim()
+      let loggedUser: User | null = null
+
+      if (input.includes("@")) {
+        try {
+          const cred = await signInWithEmailAndPassword(auth, input, password)
+          let userDoc = await getDoc(doc(db, "Users", cred.user.uid))
+          if (!userDoc.exists()) {
+            userDoc = await getDoc(doc(db, "users", cred.user.uid))
+          }
+          const udata = userDoc.exists() ? userDoc.data() : null
+          const rawRole = udata?.role || udata?.Role || "user"
+          const role = (String(rawRole).toLowerCase() === "admin" ? "admin" : "user") as Role
+          loggedUser = {
+            id: cred.user.uid,
+            name: udata?.name || cred.user.displayName || input.split("@")[0],
+            username: udata?.username || input.split("@")[0],
+            password: "",
+            email: cred.user.email || input,
+            role,
+            status: udata?.status || "active",
+            department: udata?.department || "IT",
+            title: udata?.title || (role === "admin" ? "IT Administrator" : "Staff"),
+            location: udata?.location || "Main Office",
+          }
+        } catch (err: any) {
+          console.error("Firebase signIn error:", err?.message || err)
+        }
+      }
+
+      if (!loggedUser) {
+        const match = users.find(
+          (u) =>
+            u.status !== "inactive" &&
+            u.username.toLowerCase() === input.toLowerCase() &&
+            u.password === password
+        )
+        if (match) {
+          loggedUser = match
+        }
+      }
+
+      if (!loggedUser) {
+        const matchedWithEmail = users.find(
+          (u) => u.username.toLowerCase() === input.toLowerCase() && u.email
+        )
+        if (matchedWithEmail?.email) {
+          try {
+            await signInWithEmailAndPassword(auth, matchedWithEmail.email, password)
+            loggedUser = matchedWithEmail
+          } catch {
+            // fallback failed
+          }
+        }
+      }
+
+      if (loggedUser) {
+        setCurrentUser(loggedUser)
+        // Log authentication event
+        await logActivity({
+          actionType: "LOGIN",
+          entityType: "auth",
+          entityId: loggedUser.id,
+          entityName: loggedUser.name,
+          userId: loggedUser.id,
+          userName: loggedUser.name,
+          userEmail: loggedUser.email,
+          details: {
+            summary: `${loggedUser.name} logged into the system`,
+          },
+        })
+        return true
+      }
+
+      return false
+    },
+    [users, logActivity]
+  )
+
+  const logout = useCallback(async () => {
+    if (currentUser) {
+      await logActivity({
+        actionType: "LOGOUT",
+        entityType: "auth",
+        entityId: currentUser.id,
+        entityName: currentUser.name,
+        details: {
+          summary: `${currentUser.name} logged out`,
+        },
+      })
+    }
+    try {
+      await signOut(auth)
+    } catch (err) {
+      console.error("Error signing out:", err)
+    }
+    setCurrentUser(null)
+  }, [currentUser, logActivity])
+
+  // -------------------------------------------------------------
+  // User Management with Firestore & Logging
+  // -------------------------------------------------------------
+  const createUser = useCallback(
+    async (user: Omit<User, "id">): Promise<boolean> => {
+      if (currentUser?.role !== "admin") return false
+      if (
+        users.some(
+          (item) =>
+            item.username.toLowerCase() === user.username.trim().toLowerCase() ||
+            item.email.toLowerCase() === user.email.trim().toLowerCase()
+        )
+      ) {
+        return false
+      }
+
+      let newUid = `u-${Date.now()}`
+      const docData = {
+        name: user.name,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+        department: user.department,
+        title: user.title,
+        location: user.location,
+        status: user.status ?? "active",
+      }
+
+      try {
+        const secondaryApp =
+          getApps().find((a) => a.name === "SecondaryAuth") ||
+          initializeApp(firebaseConfig, "SecondaryAuth")
+        const secondaryAuth = getAuth(secondaryApp)
+
+        const tempPass = user.password || "welcome123"
+        const cred = await createUserWithEmailAndPassword(secondaryAuth, user.email.trim(), tempPass)
+        newUid = cred.user.uid
+
+        await setDoc(doc(db, "Users", newUid), docData)
+        await signOut(secondaryAuth)
+      } catch (err: any) {
+        console.warn("Firebase Auth account creation note:", err?.message || err)
+        try {
+          await setDoc(doc(db, "Users", newUid), docData)
+        } catch (e) {
+          console.warn("Direct Firestore Users write note:", e)
+        }
+      }
+
+      const createdUser: User = { ...user, id: newUid, status: user.status ?? "active" }
+      setUsers((prev) => [...prev, createdUser])
+
+      // 1. Log USER_CREATED in activityLogs
+      await logActivity({
+        actionType: "USER_CREATED",
+        entityType: "user",
+        entityId: newUid,
+        entityName: user.name,
+        details: {
+          newValues: docData,
+          summary: `${currentUser?.name || "Admin"} created user ${user.name} (${user.role})`,
+        },
+      })
+
+      // 2. Notification: "New User Created"
+      await addNotification({
+        title: "New User Created",
+        message: `New User Created: ${user.name} (${user.role})`,
+        type: "user_created",
+        role: "admin",
+      })
+
+      return true
+    },
+    [currentUser, users, logActivity, addNotification]
+  )
+
+  const updateUser = useCallback(
+    async (user: User): Promise<boolean> => {
+      const prevUser = users.find((u) => u.id === user.id)
+      if (!prevUser) return false
+
+      let actionType: ActivityActionType = "USER_UPDATED"
+      let actionSummary = `${currentUser?.name || "Admin"} updated profile for ${user.name}`
+
+      if (prevUser.role !== user.role) {
+        actionType = "USER_ROLE_CHANGED"
+        actionSummary = `${currentUser?.name || "Admin"} changed role of ${user.name} from ${prevUser.role} to ${user.role}`
+      } else if (prevUser.status !== user.status) {
+        if (user.status === "inactive") {
+          actionType = "ACCOUNT_DISABLED"
+          actionSummary = `${currentUser?.name || "Admin"} disabled account for ${user.name}`
+        } else {
+          actionType = "ACCOUNT_ENABLED"
+          actionSummary = `${currentUser?.name || "Admin"} enabled account for ${user.name}`
+        }
+      }
+
+      // Update Firestore
+      try {
+        await setDoc(doc(db, "Users", user.id), user, { merge: true })
+      } catch (err) {
+        console.warn("Error updating user in Firestore:", err)
+      }
+
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)))
+      setCurrentUser((current) => (current?.id === user.id ? user : current))
+
+      // Create activity log
+      await logActivity({
+        actionType,
+        entityType: "user",
+        entityId: user.id,
+        entityName: user.name,
+        details: {
+          previousValues: prevUser,
+          newValues: user,
+          summary: actionSummary,
+        },
+      })
+
+      // Update notification
+      await addNotification({
+        title: "User Updated",
+        message: actionSummary,
+        type: "user_updated",
+        role: "admin",
+      })
+
+      return true
+    },
+    [currentUser, users, logActivity, addNotification]
+  )
 
   const resetPassword = useCallback((username: string, email: string) => {
-    const match = users.find((user) => user.username.toLowerCase() === username.trim().toLowerCase() && user.email.toLowerCase() === email.trim().toLowerCase())
+    const match = users.find(
+      (user) =>
+        user.username.toLowerCase() === username.trim().toLowerCase() &&
+        user.email.toLowerCase() === email.trim().toLowerCase()
+    )
     if (!match) return false
-    setUsers((prev) => prev.map((user) => user.id === match.id ? { ...user, password: "welcome123" } : user))
+    setUsers((prev) =>
+      prev.map((user) => (user.id === match.id ? { ...user, password: "welcome123" } : user))
+    )
     return true
   }, [users])
 
-  const addDevice = useCallback((device: Device) => {
-    if (currentUser?.role !== "admin") return false
-    if (devices.some((item) => item.serialNumber === device.serialNumber || (device.assetTag && item.assetTag === device.assetTag))) return false
-    setDevices((prev) => [{ ...device, status: device.status || "available", assignedTo: null }, ...prev])
-    return true
-  }, [currentUser, devices])
+  // -------------------------------------------------------------
+  // Device Management with Firestore & Activity Logging
+  // -------------------------------------------------------------
+  const addDevice = useCallback(
+    async (device: Device): Promise<boolean> => {
+      if (currentUser?.role !== "admin") return false
+      if (
+        devices.some(
+          (item) =>
+            item.serialNumber === device.serialNumber ||
+            (device.assetTag && item.assetTag === device.assetTag)
+        )
+      ) {
+        return false
+      }
 
-  const updateDevice = useCallback((device: Device) => {
-    setDevices((prev) => prev.map((d) => (d.id === device.id ? device : d)))
-  }, [])
+      const newDevice: Device = {
+        ...device,
+        status: device.status || "available",
+        assignedTo: null,
+      }
 
-  const updateUser = useCallback((user: User) => {
-    setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)))
-    setCurrentUser((current) => current?.id === user.id ? user : current)
-  }, [])
+      // 1. Save to Firestore
+      try {
+        await setDoc(doc(db, "devices", newDevice.id), newDevice)
+      } catch (err) {
+        console.warn("Error saving device to Firestore:", err)
+      }
 
-  const assignDevice = useCallback((deviceId: string, userId: string) => {
-    setDevices((prev) =>
-      prev.map((d) =>
-        d.id === deviceId ? { ...d, assignedTo: userId, status: "assigned" } : d,
-      ),
-    )
-  }, [])
+      // 2. Update local state
+      setDevices((prev) => [newDevice, ...prev.filter((d) => d.id !== newDevice.id)])
 
-  const unassignDevice = useCallback((deviceId: string) => {
-    const device = devices.find((item) => item.id === deviceId)
-    if (!device || currentUser?.role !== "admin") return
-    const affectedUser = device.assignedTo ? users.find((user) => user.id === device.assignedTo) : null
-    setDevices((prev) => prev.map((item) => item.id === deviceId ? { ...item, assignedTo: null, status: "available" } : item))
-    setAssignmentEvents((prev) => [{ id: `assignment-${Date.now()}`, deviceId, deviceName: device.name, userId: affectedUser?.id ?? "", userName: affectedUser?.name ?? "", action: "unassigned", performedBy: currentUser.name, createdAt: new Date().toISOString() }, ...prev])
-    if (affectedUser) setNotifications((prev) => [{ id: `notification-${Date.now()}`, role: "user", title: "Device unassigned", message: `${device.name} is now available in inventory.`, createdAt: "Just now", read: false }, ...prev])
-  }, [currentUser, devices, users])
+      // 3. Activity log
+      await logActivity({
+        actionType: "DEVICE_CREATED",
+        entityType: "device",
+        entityId: newDevice.id,
+        entityName: newDevice.name,
+        details: {
+          newValues: newDevice,
+          summary: `${currentUser?.name || "Admin"} created device ${newDevice.name} (${newDevice.model})`,
+        },
+      })
 
+      // 4. Notification
+      await addNotification({
+        title: "Device Created",
+        message: `Device ${newDevice.name} added to inventory`,
+        type: "device_created",
+        role: "admin",
+      })
+
+      return true
+    },
+    [currentUser, devices, logActivity, addNotification]
+  )
+
+  const updateDevice = useCallback(
+    async (device: Device): Promise<boolean> => {
+      const existing = devices.find((d) => d.id === device.id)
+      if (!existing) return false
+
+      const isStatusChange = existing.status !== device.status
+      const actionType: ActivityActionType = isStatusChange
+        ? "DEVICE_STATUS_CHANGED"
+        : "DEVICE_UPDATED"
+
+      const summary = isStatusChange
+        ? `${currentUser?.name || "Admin"} changed status of ${device.name} from ${existing.status} to ${device.status}`
+        : `${currentUser?.name || "Admin"} updated ${device.name}`
+
+      // 1. Update Firestore
+      try {
+        await setDoc(doc(db, "devices", device.id), device, { merge: true })
+      } catch (err) {
+        console.warn("Error updating device in Firestore:", err)
+      }
+
+      // 2. Local state
+      setDevices((prev) => prev.map((d) => (d.id === device.id ? device : d)))
+
+      // 3. Activity log with previous & new values
+      await logActivity({
+        actionType,
+        entityType: "device",
+        entityId: device.id,
+        entityName: device.name,
+        details: {
+          previousValues: existing,
+          newValues: device,
+          summary,
+        },
+      })
+
+      // 4. Notification
+      if (isStatusChange && device.status === "available") {
+        await addNotification({
+          title: "Device Available",
+          message: `Device ${device.name} became Available`,
+          type: "device_available",
+          role: "all",
+        })
+      } else {
+        await addNotification({
+          title: "Device Updated",
+          message: `Device ${device.name} was updated`,
+          type: "device_updated",
+          role: "admin",
+        })
+      }
+
+      return true
+    },
+    [currentUser, devices, logActivity, addNotification]
+  )
+
+  const deleteDevice = useCallback(
+    async (deviceId: string): Promise<boolean> => {
+      if (currentUser?.role !== "admin") return false
+      const existing = devices.find((d) => d.id === deviceId)
+      if (!existing) return false
+
+      // 1. Delete from Firestore
+      try {
+        await deleteDoc(doc(db, "devices", deviceId))
+      } catch (err) {
+        console.warn("Error deleting device from Firestore:", err)
+      }
+
+      // 2. Local state
+      setDevices((prev) => prev.filter((d) => d.id !== deviceId))
+
+      // 3. Activity log
+      await logActivity({
+        actionType: "DEVICE_DELETED",
+        entityType: "device",
+        entityId: deviceId,
+        entityName: existing.name,
+        details: {
+          previousValues: existing,
+          summary: `${currentUser?.name || "Admin"} deleted device ${existing.name}`,
+        },
+      })
+
+      // 4. Notification
+      await addNotification({
+        title: "Device Deleted",
+        message: `Device ${existing.name} was removed from inventory`,
+        type: "device_deleted",
+        role: "admin",
+      })
+
+      return true
+    },
+    [currentUser, devices, logActivity, addNotification]
+  )
+
+  const assignDevice = useCallback(
+    async (deviceId: string, userId: string): Promise<void> => {
+      const device = devices.find((d) => d.id === deviceId)
+      const targetUser = users.find((u) => u.id === userId)
+      if (!device || !targetUser) return
+
+      const prevValues = { assignedTo: device.assignedTo, status: device.status }
+      const newValues = { assignedTo: userId, status: "assigned" as DeviceStatus }
+
+      // 1. Update Firestore
+      try {
+        await setDoc(doc(db, "devices", deviceId), { ...device, ...newValues }, { merge: true })
+      } catch (err) {
+        console.warn("Error assigning device in Firestore:", err)
+      }
+
+      // 2. Update local state
+      setDevices((prev) =>
+        prev.map((d) => (d.id === deviceId ? { ...d, ...newValues } : d))
+      )
+
+      const summary = `${currentUser?.name || "Admin"} assigned ${device.name} to ${targetUser.name}`
+
+      // 3. Activity log
+      await logActivity({
+        actionType: "DEVICE_ASSIGNED",
+        entityType: "device",
+        entityId: deviceId,
+        entityName: device.name,
+        details: {
+          previousValues: prevValues,
+          newValues: { ...newValues, assignedUserName: targetUser.name },
+          summary,
+        },
+      })
+
+      // 4. Notification: "Device [Name] assigned to [User]"
+      await addNotification({
+        title: "Device Assigned",
+        message: `Device ${device.name} assigned to ${targetUser.name}`,
+        type: "device_assigned",
+        role: "all",
+        targetUserId: userId,
+      })
+    },
+    [currentUser, devices, users, logActivity, addNotification]
+  )
+
+  const unassignDevice = useCallback(
+    async (deviceId: string): Promise<void> => {
+      const device = devices.find((item) => item.id === deviceId)
+      if (!device || currentUser?.role !== "admin") return
+      const affectedUser = device.assignedTo
+        ? users.find((user) => user.id === device.assignedTo)
+        : null
+
+      const prevValues = { assignedTo: device.assignedTo, status: device.status }
+      const newValues = { assignedTo: null, status: "available" as DeviceStatus }
+
+      // 1. Update Firestore
+      try {
+        await setDoc(doc(db, "devices", deviceId), { ...device, ...newValues }, { merge: true })
+      } catch (err) {
+        console.warn("Error unassigning device in Firestore:", err)
+      }
+
+      // 2. Local state
+      setDevices((prev) =>
+        prev.map((item) => (item.id === deviceId ? { ...item, ...newValues } : item))
+      )
+
+      const summary = affectedUser
+        ? `${currentUser.name} unassigned ${device.name} from ${affectedUser.name}`
+        : `${currentUser.name} unassigned ${device.name}`
+
+      // 3. Activity log
+      await logActivity({
+        actionType: "DEVICE_UNASSIGNED",
+        entityType: "device",
+        entityId: deviceId,
+        entityName: device.name,
+        details: {
+          previousValues: { ...prevValues, unassignedUserName: affectedUser?.name },
+          newValues,
+          summary,
+        },
+      })
+
+      // 4. Notification: "Device [Name] became Available"
+      await addNotification({
+        title: "Device Unassigned",
+        message: `Device ${device.name} became Available`,
+        type: "device_available",
+        role: "all",
+        targetUserId: affectedUser?.id,
+      })
+    },
+    [currentUser, devices, users, logActivity, addNotification]
+  )
+
+  // -------------------------------------------------------------
+  // Tickets
+  // -------------------------------------------------------------
   const addTicket = useCallback(
-    (deviceId: string, deviceRequested: string, reason: string, severity: TicketSeverity, priority: TicketPriority, attachments?: TicketAttachment[], productUrl?: string, productSource?: Ticket["productSource"]) => {
+    (
+      deviceId: string,
+      deviceRequested: string,
+      reason: string,
+      severity: TicketSeverity,
+      priority: TicketPriority,
+      attachments?: TicketAttachment[],
+      productUrl?: string,
+      productSource?: Ticket["productSource"]
+    ) => {
       if (!currentUser) return
       setTickets((prev) => [
         {
@@ -151,7 +1065,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ...prev,
       ])
     },
-    [currentUser],
+    [currentUser]
   )
 
   const setTicketStatus = useCallback((ticketId: string, status: TicketStatus) => {
@@ -165,6 +1079,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       devices,
       tickets,
       notifications,
+      activityLogs,
       theme,
       markNotificationRead,
       markAllNotificationsRead,
@@ -172,6 +1087,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       updateDevice,
+      deleteDevice,
       updateUser,
       createUser,
       resetPassword,
@@ -181,6 +1097,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       assignmentEvents,
       addTicket,
       setTicketStatus,
+      logActivity,
+      logAiSearch,
+      addNotification,
+      selectedDeviceForModal,
+      setSelectedDeviceForModal,
+      selectedUserForModal,
+      setSelectedUserForModal,
     }),
     [
       currentUser,
@@ -188,6 +1111,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       devices,
       tickets,
       notifications,
+      activityLogs,
       theme,
       markNotificationRead,
       markAllNotificationsRead,
@@ -195,6 +1119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       updateDevice,
+      deleteDevice,
       updateUser,
       createUser,
       resetPassword,
@@ -204,7 +1129,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       assignmentEvents,
       addTicket,
       setTicketStatus,
-    ],
+      logActivity,
+      logAiSearch,
+      addNotification,
+      selectedDeviceForModal,
+      selectedUserForModal,
+    ]
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

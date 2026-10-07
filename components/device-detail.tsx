@@ -1,10 +1,22 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
 import { deviceIcons, deviceTypeLabels, statusMeta } from "@/lib/device-ui"
 import type { Device, DeviceStatus, DeviceType } from "@/lib/types"
-import { X, Pencil, Check, User2 } from "lucide-react"
+import {
+  X,
+  Pencil,
+  Check,
+  User2,
+  Trash2,
+  Clock,
+  History,
+  FileText,
+  Info,
+  Calendar,
+  Layers,
+} from "lucide-react"
 
 const statuses: DeviceStatus[] = ["available", "assigned", "maintenance", "retired"]
 const types: DeviceType[] = [
@@ -25,14 +37,17 @@ export function DeviceDetail({
   device: Device
   onClose: () => void
 }) {
-  const { currentUser, users, updateDevice } = useStore()
+  const { currentUser, users, updateDevice, deleteDevice, activityLogs } = useStore()
   const isAdmin = currentUser?.role === "admin"
+  const [activeTab, setActiveTab] = useState<"overview" | "notes" | "history">("overview")
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Device>(device)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     setDraft(device)
     setEditing(false)
+    setConfirmDelete(false)
   }, [device])
 
   useEffect(() => {
@@ -47,9 +62,58 @@ export function DeviceDetail({
   const assignee = users.find((u) => u.id === draft.assignedTo)
   const meta = statusMeta[draft.status]
 
-  function save() {
-    updateDevice(draft)
+  // Filter device-specific history directly from activityLogs
+  const deviceHistory = useMemo(() => {
+    return activityLogs.filter(
+      (log) =>
+        log.entityId === device.id ||
+        log.details?.deviceId === device.id ||
+        (log.entityName && log.entityName.toLowerCase() === device.name.toLowerCase()) ||
+        log.details?.previousValues?.serialNumber === device.serialNumber ||
+        log.details?.newValues?.serialNumber === device.serialNumber
+    )
+  }, [activityLogs, device.id, device.name, device.serialNumber])
+
+  async function save() {
+    await updateDevice(draft)
     setEditing(false)
+  }
+
+  async function handleDelete() {
+    await deleteDevice(device.id)
+    onClose()
+  }
+
+  function formatTime(isoString: string) {
+    try {
+      const date = new Date(isoString)
+      return (
+        date.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) +
+        " · " +
+        date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+      )
+    } catch {
+      return "Recently"
+    }
+  }
+
+  function getHistoryBadge(actionType: string) {
+    switch (actionType) {
+      case "DEVICE_CREATED":
+        return { label: "Created", color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" }
+      case "DEVICE_UPDATED":
+        return { label: "Updated", color: "bg-blue-500/10 text-blue-600 border-blue-500/20" }
+      case "DEVICE_ASSIGNED":
+        return { label: "Assigned", color: "bg-indigo-500/10 text-indigo-600 border-indigo-500/20" }
+      case "DEVICE_UNASSIGNED":
+        return { label: "Unassigned", color: "bg-amber-500/10 text-amber-600 border-amber-500/20" }
+      case "DEVICE_STATUS_CHANGED":
+        return { label: "Status Change", color: "bg-purple-500/10 text-purple-600 border-purple-500/20" }
+      case "DEVICE_DELETED":
+        return { label: "Deleted", color: "bg-rose-500/10 text-rose-600 border-rose-500/20" }
+      default:
+        return { label: actionType.replace(/_/g, " "), color: "bg-muted text-muted-foreground border-border" }
+    }
   }
 
   return (
@@ -58,9 +122,10 @@ export function DeviceDetail({
       onMouseDown={onClose}
     >
       <div
-        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg w-full max-w-lg overflow-hidden rounded-[1.4rem] border border-white/30"
+        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[1.4rem] border border-white/30"
         onMouseDown={(e) => e.stopPropagation()}
       >
+        {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-border/60 p-5">
           <div className="flex items-center gap-3.5">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/12 text-primary">
@@ -77,7 +142,7 @@ export function DeviceDetail({
                 <h2 className="text-lg font-semibold tracking-tight">{draft.name}</h2>
               )}
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {deviceTypeLabels[draft.type]}
+                {deviceTypeLabels[draft.type]} · {draft.model}
               </p>
             </div>
           </div>
@@ -90,122 +155,314 @@ export function DeviceDetail({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-5 gap-y-4 p-5">
-          <Field label="Status">
-            {editing ? (
-              <select
-                value={draft.status}
-                onChange={(e) =>
-                  setDraft({ ...draft, status: e.target.value as DeviceStatus })
-                }
-                className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
-              >
-                {statuses.map((s) => (
-                  <option key={s} value={s} className="capitalize">
-                    {statusMeta[s].label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${meta.chip}`}
-              >
-                <span className={`size-1.5 rounded-full ${meta.dot}`} />
-                {meta.label}
-              </span>
-            )}
-          </Field>
-
-          <Field label="Type">
-            {editing ? (
-              <select
-                value={draft.type}
-                onChange={(e) => setDraft({ ...draft, type: e.target.value as DeviceType })}
-                className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
-              >
-                {types.map((t) => (
-                  <option key={t} value={t}>
-                    {deviceTypeLabels[t]}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <p className="text-sm">{deviceTypeLabels[draft.type]}</p>
-            )}
-          </Field>
-
-          {isAdmin && <EditableField
-            label="Serial Number"
-            editing={editing}
-            value={draft.serialNumber}
-            mono
-            onChange={(v) => setDraft({ ...draft, serialNumber: v })}
-          />}
-          <EditableField
-            label="Model"
-            editing={editing}
-            value={draft.model}
-            onChange={(v) => setDraft({ ...draft, model: v })}
-          />
-          {isAdmin && <EditableField
-            label="Purchase Date"
-            editing={editing}
-            value={draft.purchaseDate}
-            onChange={(v) => setDraft({ ...draft, purchaseDate: v })}
-          />}
-
-          {isAdmin && <Field label="Assigned To">
-            {assignee ? (
-              <span className="inline-flex items-center gap-1.5 text-sm">
-                <User2 className="size-3.5 text-muted-foreground" />
-                {assignee.name}
-              </span>
-            ) : (
-              <p className="text-sm text-muted-foreground">Unassigned</p>
-            )}
-          </Field>}
-
-          <div className="col-span-2">
-            <EditableField
-              label="Notes"
-              editing={editing}
-              value={draft.notes}
-              onChange={(v) => setDraft({ ...draft, notes: v })}
-              placeholder="No notes"
-            />
-          </div>
+        {/* Navigation Tabs: Overview, Notes, History */}
+        <div className="flex border-b border-border/60 bg-muted/20 px-5">
+          <button
+            onClick={() => setActiveTab("overview")}
+            className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-colors ${
+              activeTab === "overview"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Info className="size-3.5" />
+            Overview
+          </button>
+          <button
+            onClick={() => setActiveTab("notes")}
+            className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-colors ${
+              activeTab === "notes"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <FileText className="size-3.5" />
+            Notes
+          </button>
+          <button
+            onClick={() => setActiveTab("history")}
+            className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-semibold transition-colors ${
+              activeTab === "history"
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <History className="size-3.5" />
+            History ({deviceHistory.length})
+          </button>
         </div>
 
-        {isAdmin && (
-          <div className="flex justify-end gap-2 border-t border-border/60 p-4">
-            {editing ? (
-              <>
-                <button
-                  onClick={() => {
-                    setDraft(device)
-                    setEditing(false)
-                  }}
-                  className="rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
+        {/* Tab 1: Overview */}
+        {activeTab === "overview" && (
+          <div className="grid grid-cols-2 gap-x-5 gap-y-4 overflow-y-auto p-5">
+            <Field label="Status">
+              {editing ? (
+                <select
+                  value={draft.status}
+                  onChange={(e) =>
+                    setDraft({ ...draft, status: e.target.value as DeviceStatus })
+                  }
+                  className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
                 >
-                  Cancel
-                </button>
+                  {statuses.map((s) => (
+                    <option key={s} value={s} className="capitalize">
+                      {statusMeta[s].label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${meta.chip}`}
+                >
+                  <span className={`size-1.5 rounded-full ${meta.dot}`} />
+                  {meta.label}
+                </span>
+              )}
+            </Field>
+
+            <Field label="Type">
+              {editing ? (
+                <select
+                  value={draft.type}
+                  onChange={(e) => setDraft({ ...draft, type: e.target.value as DeviceType })}
+                  className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {types.map((t) => (
+                    <option key={t} value={t}>
+                      {deviceTypeLabels[t]}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-sm">{deviceTypeLabels[draft.type]}</p>
+              )}
+            </Field>
+
+            {isAdmin && (
+              <EditableField
+                label="Serial Number"
+                editing={editing}
+                value={draft.serialNumber}
+                mono
+                onChange={(v) => setDraft({ ...draft, serialNumber: v })}
+              />
+            )}
+
+            <EditableField
+              label="Model"
+              editing={editing}
+              value={draft.model}
+              onChange={(v) => setDraft({ ...draft, model: v })}
+            />
+
+            {isAdmin && (
+              <EditableField
+                label="Purchase Date"
+                editing={editing}
+                value={draft.purchaseDate}
+                onChange={(v) => setDraft({ ...draft, purchaseDate: v })}
+              />
+            )}
+
+            {isAdmin && (
+              <Field label="Assigned To">
+                {assignee ? (
+                  <span className="inline-flex items-center gap-1.5 text-sm">
+                    <User2 className="size-3.5 text-muted-foreground" />
+                    {assignee.name}
+                  </span>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Unassigned</p>
+                )}
+              </Field>
+            )}
+
+            {isAdmin && (
+              <EditableField
+                label="Asset Tag"
+                editing={editing}
+                value={draft.assetTag || ""}
+                placeholder="None"
+                onChange={(v) => setDraft({ ...draft, assetTag: v })}
+              />
+            )}
+
+            {isAdmin && (
+              <EditableField
+                label="Location"
+                editing={editing}
+                value={draft.location || ""}
+                placeholder="Main Office"
+                onChange={(v) => setDraft({ ...draft, location: v })}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Tab 2: Notes */}
+        {activeTab === "notes" && (
+          <div className="flex flex-col gap-4 overflow-y-auto p-5">
+            <div>
+              <h3 className="text-sm font-semibold">Device Documentation & Notes</h3>
+              <p className="text-xs text-muted-foreground">
+                Technical specs, repair history notes, warranty tracking, and physical location.
+              </p>
+            </div>
+            {isAdmin ? (
+              <textarea
+                value={draft.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                placeholder="Add maintenance history, damage records, upgrade notes…"
+                className="min-h-36 w-full rounded-xl border border-border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            ) : (
+              <div className="rounded-xl border border-border bg-muted/20 p-4 text-sm">
+                {draft.notes || "No notes available for this device."}
+              </div>
+            )}
+            {isAdmin && (
+              <div className="flex justify-end">
                 <button
                   onClick={save}
-                  className="mac-shadow flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-all hover:brightness-110 active:scale-[0.98]"
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground shadow hover:bg-primary/90"
                 >
-                  <Check className="size-4" />
-                  Save
+                  Save Notes
                 </button>
-              </>
-            ) : (
-              <button
-                onClick={() => setEditing(true)}
-                className="mac-shadow flex items-center gap-1.5 rounded-xl bg-card px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
-              >
-                <Pencil className="size-4" />
-                Edit
-              </button>
+              </div>
             )}
+          </div>
+        )}
+
+        {/* Tab 3: History (Pulled directly from activityLogs) */}
+        {activeTab === "history" && (
+          <div className="flex flex-col gap-4 overflow-y-auto p-5 max-h-[55vh]">
+            <div>
+              <h3 className="text-sm font-semibold">Audit Trail & Device Lifecycle</h3>
+              <p className="text-xs text-muted-foreground">
+                Recorded events from Firebase Firestore for this specific asset.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {deviceHistory.map((log) => {
+                const badge = getHistoryBadge(log.actionType)
+                const summary =
+                  log.details?.summary ||
+                  `${log.userName} performed ${badge.label} on ${device.name}`
+
+                return (
+                  <div
+                    key={log.id}
+                    className="flex flex-col gap-1.5 rounded-xl border border-border/70 bg-card p-3.5 text-xs shadow-sm"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.color}`}
+                      >
+                        {badge.label}
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {formatTime(log.timestamp)}
+                      </span>
+                    </div>
+
+                    <p className="font-medium text-foreground text-sm">{summary}</p>
+
+                    <p className="text-muted-foreground">
+                      Initiated by: <span className="font-medium">{log.userName}</span> ({log.userEmail})
+                    </p>
+
+                    {/* Diff display if available */}
+                    {log.details?.previousValues && log.details?.newValues && (
+                      <div className="mt-1 rounded-lg bg-muted/40 p-2 font-mono text-[11px] space-y-0.5">
+                        {log.details.previousValues.status !== log.details.newValues.status && (
+                          <div className="text-muted-foreground">
+                            Status: <span className="text-rose-500">{log.details.previousValues.status}</span> &rarr;{" "}
+                            <span className="text-emerald-500">{log.details.newValues.status}</span>
+                          </div>
+                        )}
+                        {log.details.previousValues.serialNumber &&
+                          log.details.previousValues.serialNumber !== log.details.newValues.serialNumber && (
+                            <div className="text-muted-foreground">
+                              Serial: {log.details.previousValues.serialNumber} &rarr; {log.details.newValues.serialNumber}
+                            </div>
+                          )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+
+              {deviceHistory.length === 0 && (
+                <div className="py-12 text-center text-xs text-muted-foreground">
+                  No previous audit records found for this device.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Footer */}
+        {isAdmin && activeTab === "overview" && (
+          <div className="flex items-center justify-between border-t border-border/60 p-4">
+            <div>
+              {confirmDelete ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-destructive font-medium">Delete this device?</span>
+                  <button
+                    onClick={handleDelete}
+                    className="rounded-lg bg-destructive px-2.5 py-1 text-xs font-semibold text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    onClick={() => setConfirmDelete(false)}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  className="flex items-center gap-1.5 text-xs text-destructive hover:underline"
+                >
+                  <Trash2 className="size-3.5" />
+                  Delete Device
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {editing ? (
+                <>
+                  <button
+                    onClick={() => {
+                      setDraft(device)
+                      setEditing(false)
+                    }}
+                    className="rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={save}
+                    className="mac-shadow flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:brightness-110 active:scale-[0.98]"
+                  >
+                    <Check className="size-4" />
+                    Save
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => setEditing(true)}
+                  className="mac-shadow flex items-center gap-1.5 rounded-xl bg-card px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
+                >
+                  <Pencil className="size-4" />
+                  Edit
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
