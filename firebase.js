@@ -35,3 +35,4 @@ if (typeof window !== "undefined") {
 
 export { app, analytics, db, auth, storage, firebaseConfig };
 export default app;
+
