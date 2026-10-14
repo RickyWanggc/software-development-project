@@ -91,6 +91,13 @@ export interface Notification {
   read: boolean
 }
 
+export interface SpendingRecord {
+  year: string
+  monthlySpending: number[]
+  annualBudget: number
+  updatedAt?: string
+}
+
 export type ActivityActionType =
   | "DEVICE_CREATED"
   | "DEVICE_UPDATED"
@@ -106,6 +113,8 @@ export type ActivityActionType =
   | "LOGIN"
   | "LOGOUT"
   | "AI_SEARCH"
+  | "TICKET_CREATED"
+  | "TICKET_STATUS_CHANGED"
   | string
 
 export interface ActivityLog {

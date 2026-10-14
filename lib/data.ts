@@ -1,4 +1,19 @@
-import type { Device, Ticket, User } from "./types"
+import type { ActivityLog, Device, SpendingRecord, Ticket, User } from "./types"
+
+export const initialSpending: SpendingRecord[] = [
+  {
+    year: "2026",
+    monthlySpending: [4200, 3100, 5800, 4600, 7200, 6400, 8100, 5300, 0, 0, 0, 0],
+    annualBudget: 84000,
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    year: "2025",
+    monthlySpending: [3800, 4100, 3500, 4900, 5600, 5200, 6100, 4700, 5900, 6200, 6800, 7300],
+    annualBudget: 80000,
+    updatedAt: new Date().toISOString(),
+  },
+]
 
 export const initialUsers: User[] = [
   {
@@ -310,6 +325,38 @@ export const initialActivityLogs: import("./types").ActivityLog[] = [
     timestamp: new Date(Date.now() - 1000 * 60 * 60 * 4).toISOString(),
     details: {
       summary: "Sebastian Vance logged into the system",
+    },
+  },
+  {
+    id: "act-7",
+    actionType: "AI_SEARCH",
+    entityType: "ai_search",
+    entityId: "search-init-1",
+    entityName: "AI Product Finder",
+    userId: "u-2",
+    userName: "Jordan Lee",
+    userEmail: "jordan.lee@northwind.co",
+    timestamp: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+    details: {
+      query: "USB-C Multiport Adapter 4K HDMI",
+      resultCount: 1,
+      summary: 'Jordan Lee searched: "USB-C Multiport Adapter 4K HDMI" (1 result)',
+    },
+  },
+  {
+    id: "act-8",
+    actionType: "TICKET_CREATED",
+    entityType: "ticket",
+    entityId: "t-1",
+    entityName: "Studio Display 27-inch 5K",
+    userId: "u-3",
+    userName: "Priya Nair",
+    userEmail: "priya.nair@northwind.co",
+    timestamp: new Date(Date.now() - 1000 * 60 * 50).toISOString(),
+    details: {
+      summary: "Priya Nair submitted ticket for Studio Display 27-inch 5K (high severity)",
+      reason: "Need secondary display for multi-service debugging and backend telemetry.",
+      priority: "high",
     },
   },
 ]
