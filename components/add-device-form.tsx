@@ -1,9 +1,9 @@
 "use client"
 
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
 import type { Device, DeviceStatus, DeviceType } from "@/lib/types"
-import { Calendar } from "lucide-react"
+import { AppleDatePicker } from "./apple-date-picker"
 
 const types: DeviceType[] = ["laptop", "desktop", "monitor", "phone", "tablet", "peripheral", "server", "network"]
 const statuses: DeviceStatus[] = ["available", "assigned", "maintenance", "retired"]
@@ -19,22 +19,6 @@ function formatIsoDate(date: Date): string {
   const m = String(date.getMonth() + 1).padStart(2, "0")
   const d = String(date.getDate()).padStart(2, "0")
   return `${y}-${m}-${d}`
-}
-
-function formatDisplayDate(isoStr: string): string {
-  if (!isoStr) return ""
-  try {
-    const [y, m, d] = isoStr.split("-").map(Number)
-    if (!y || !m || !d) return isoStr
-    const date = new Date(y, m - 1, d)
-    return date.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    })
-  } catch {
-    return isoStr
-  }
 }
 
 export function AddDeviceForm({ onClose }: { onClose: () => void }) {
@@ -54,9 +38,6 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
   })
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
-
-  const purchaseDateRef = useRef<HTMLInputElement>(null)
-  const warrantyDateRef = useRef<HTMLInputElement>(null)
 
   const update = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }))
@@ -206,149 +187,25 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
             </label>
           ))}
 
-          {/* Purchase Date Field with Date Picker & List */}
-          <div className="flex flex-col gap-1.5 sm:col-span-1">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground">
-                Purchase date <span className="text-destructive">*</span>
-              </label>
-              {form.purchaseDate && (
-                <span className="text-[11px] font-medium text-primary">
-                  {formatDisplayDate(form.purchaseDate)}
-                </span>
-              )}
-            </div>
+          {/* Purchase Date Field with Apple Round Calendar & Bubble Pills */}
+          <AppleDatePicker
+            label="Purchase date"
+            required
+            value={form.purchaseDate}
+            onChange={(val) => update("purchaseDate", val)}
+            presets={purchaseDatePresets}
+            placeholder="Select purchase date…"
+          />
 
-            <div className="relative flex items-center">
-              <input
-                ref={purchaseDateRef}
-                type="date"
-                required
-                value={form.purchaseDate}
-                onChange={(e) => update("purchaseDate", e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2 pr-10 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"
-              />
-              <button
-                type="button"
-                onClick={() => purchaseDateRef.current?.showPicker?.()}
-                className="absolute right-2.5 flex size-6 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-                title="Open calendar picker"
-              >
-                <Calendar className="size-4" />
-              </button>
-            </div>
-
-            {/* Date list select dropdown */}
-            <div className="flex items-center gap-1.5">
-              <select
-                value=""
-                onChange={(e) => {
-                  if (e.target.value) update("purchaseDate", e.target.value)
-                }}
-                className="w-full rounded-lg border border-border/80 bg-background/80 px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <option value="">Select from common dates list…</option>
-                {purchaseDatePresets.map((p) => (
-                  <option key={p.label} value={p.date}>
-                    {p.label} — {p.date}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Quick press date chips */}
-            <div className="flex flex-wrap gap-1">
-              {purchaseDatePresets.slice(0, 5).map((preset) => {
-                const isSelected = form.purchaseDate === preset.date
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => update("purchaseDate", preset.date)}
-                    className={`rounded-md border px-2 py-0.5 text-[11px] transition-all ${
-                      isSelected
-                        ? "border-primary bg-primary/15 font-semibold text-primary"
-                        : "border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Warranty Expiration Field with Date Picker & List */}
-          <div className="flex flex-col gap-1.5 sm:col-span-1">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground">
-                Warranty expiration <span className="text-destructive">*</span>
-              </label>
-              {form.warrantyExpirationDate && (
-                <span className="text-[11px] font-medium text-primary">
-                  {formatDisplayDate(form.warrantyExpirationDate)}
-                </span>
-              )}
-            </div>
-
-            <div className="relative flex items-center">
-              <input
-                ref={warrantyDateRef}
-                type="date"
-                required
-                value={form.warrantyExpirationDate}
-                onChange={(e) => update("warrantyExpirationDate", e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2 pr-10 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30"
-              />
-              <button
-                type="button"
-                onClick={() => warrantyDateRef.current?.showPicker?.()}
-                className="absolute right-2.5 flex size-6 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-                title="Open calendar picker"
-              >
-                <Calendar className="size-4" />
-              </button>
-            </div>
-
-            {/* Date list select dropdown */}
-            <div className="flex items-center gap-1.5">
-              <select
-                value=""
-                onChange={(e) => {
-                  if (e.target.value) update("warrantyExpirationDate", e.target.value)
-                }}
-                className="w-full rounded-lg border border-border/80 bg-background/80 px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <option value="">Select from common warranty list…</option>
-                {warrantyDatePresets.map((p) => (
-                  <option key={p.label} value={p.date}>
-                    {p.label} ({p.sub}) — {p.date}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Quick press date chips */}
-            <div className="flex flex-wrap gap-1">
-              {warrantyDatePresets.slice(0, 4).map((preset) => {
-                const isSelected = form.warrantyExpirationDate === preset.date
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => update("warrantyExpirationDate", preset.date)}
-                    className={`rounded-md border px-2 py-0.5 text-[11px] transition-all ${
-                      isSelected
-                        ? "border-primary bg-primary/15 font-semibold text-primary"
-                        : "border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          {/* Warranty Expiration Field with Apple Round Calendar & Bubble Pills */}
+          <AppleDatePicker
+            label="Warranty expiration"
+            required
+            value={form.warrantyExpirationDate}
+            onChange={(val) => update("warrantyExpirationDate", val)}
+            presets={warrantyDatePresets}
+            placeholder="Select warranty expiration…"
+          />
 
           <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
             Type
