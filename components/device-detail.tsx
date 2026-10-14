@@ -258,9 +258,21 @@ export function DeviceDetail({
             {isAdmin && (
               <EditableField
                 label="Purchase Date"
+                type="date"
                 editing={editing}
                 value={draft.purchaseDate}
                 onChange={(v) => setDraft({ ...draft, purchaseDate: v })}
+              />
+            )}
+
+            {isAdmin && (
+              <EditableField
+                label="Warranty Expiration"
+                type="date"
+                editing={editing}
+                value={draft.warrantyExpirationDate || ""}
+                placeholder="Not specified"
+                onChange={(v) => setDraft({ ...draft, warrantyExpirationDate: v })}
               />
             )}
 
@@ -488,6 +500,7 @@ function EditableField({
   onChange,
   mono,
   placeholder,
+  type = "text",
 }: {
   label: string
   editing: boolean
@@ -495,11 +508,13 @@ function EditableField({
   onChange: (v: string) => void
   mono?: boolean
   placeholder?: string
+  type?: string
 }) {
   return (
     <Field label={label}>
       {editing ? (
         <input
+          type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
