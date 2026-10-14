@@ -4,6 +4,8 @@ import { useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
 import type { Device, DeviceStatus, DeviceType } from "@/lib/types"
 import { AppleDatePicker } from "./apple-date-picker"
+import { AppleSelect, type AppleSelectOption } from "./apple-select"
+import { deviceIcons, deviceTypeLabels, statusMeta } from "@/lib/device-ui"
 
 const types: DeviceType[] = ["laptop", "desktop", "monitor", "phone", "tablet", "peripheral", "server", "network"]
 const statuses: DeviceStatus[] = ["available", "assigned", "maintenance", "retired"]
@@ -120,6 +122,28 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
     ]
   }, [form.purchaseDate])
 
+  const typeOptions: AppleSelectOption<DeviceType>[] = useMemo(() => {
+    return types.map((t) => {
+      const Icon = deviceIcons[t]
+      return {
+        value: t,
+        label: deviceTypeLabels[t] || t,
+        icon: <Icon className="size-4 text-muted-foreground" />,
+      }
+    })
+  }, [])
+
+  const statusOptions: AppleSelectOption<DeviceStatus>[] = useMemo(() => {
+    return statuses.map((s) => {
+      const meta = statusMeta[s]
+      return {
+        value: s,
+        label: meta.label,
+        icon: <span className={`size-2 rounded-full ${meta.dot}`} />,
+      }
+    })
+  }, [])
+
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (Object.entries(form).some(([key, value]) => key !== "notes" && !value)) {
@@ -207,31 +231,21 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
             placeholder="Select warranty expiration…"
           />
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-            Type
-            <select
-              value={form.type}
-              onChange={(e) => update("type", e.target.value)}
-              className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-            >
-              {types.map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-            </select>
-          </label>
+          {/* Apple-Style Type Dropdown */}
+          <AppleSelect<DeviceType>
+            label="Type"
+            value={form.type}
+            onChange={(val) => update("type", val)}
+            options={typeOptions}
+          />
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-            Status
-            <select
-              value={form.status}
-              onChange={(e) => update("status", e.target.value)}
-              className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-            >
-              {statuses.map((status) => (
-                <option key={status}>{status}</option>
-              ))}
-            </select>
-          </label>
+          {/* Apple-Style Status Dropdown */}
+          <AppleSelect<DeviceStatus>
+            label="Status"
+            value={form.status}
+            onChange={(val) => update("status", val)}
+            options={statusOptions}
+          />
 
           <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground sm:col-span-2">
             Notes
