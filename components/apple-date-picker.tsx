@@ -166,7 +166,7 @@ export function AppleDatePicker({
   }
 
   return (
-    <div ref={containerRef} className="relative flex flex-col gap-1.5 sm:col-span-1">
+    <div ref={containerRef} className="flex flex-col gap-1.5 sm:col-span-1">
       {/* Top Label & Active Date Badge */}
       <div className="flex items-center justify-between">
         <label className="text-xs font-medium text-muted-foreground">
@@ -179,41 +179,42 @@ export function AppleDatePicker({
         )}
       </div>
 
-      {/* Input Box Trigger with exactly ONE Calendar icon on the right */}
-      <div
-        onClick={() => setOpen((prev) => !prev)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault()
-            setOpen((prev) => !prev)
-          }
-        }}
-        className={`group relative flex w-full cursor-pointer items-center justify-between rounded-2xl border bg-background px-3 py-2 text-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary/30 ${
-          open
-            ? "border-primary ring-2 ring-primary/20"
-            : "border-border hover:border-foreground/30"
-        }`}
-      >
-        <span className={value ? "font-medium text-foreground" : "text-muted-foreground"}>
-          {value ? formatDisplay(value) : placeholder}
-        </span>
-
-        {/* Exactly ONE calendar icon button on the right */}
+      {/* Input Box Trigger with Popover directly anchored to it */}
+      <div className="relative">
         <div
-          className={`flex size-7 items-center justify-center rounded-xl transition-colors ${
-            open ? "bg-primary/10 text-primary" : "text-muted-foreground group-hover:text-foreground"
+          onClick={() => setOpen((prev) => !prev)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault()
+              setOpen((prev) => !prev)
+            }
+          }}
+          className={`group flex w-full cursor-pointer items-center justify-between rounded-2xl border bg-background px-3 py-2 text-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary/30 ${
+            open
+              ? "border-primary ring-2 ring-primary/20"
+              : "border-border hover:border-foreground/30"
           }`}
-          title="Open Apple Calendar"
         >
-          <Calendar className="size-4" />
-        </div>
-      </div>
+          <span className={value ? "font-medium text-foreground" : "text-muted-foreground"}>
+            {value ? formatDisplay(value) : placeholder}
+          </span>
 
-      {/* Apple-Style Round Calendar Popover */}
-      {open && (
-        <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-72 rounded-3xl border border-white/20 bg-card/95 p-4 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
+          {/* Exactly ONE calendar icon button on the right */}
+          <div
+            className={`flex size-7 items-center justify-center rounded-xl transition-colors ${
+              open ? "bg-primary/10 text-primary" : "text-muted-foreground group-hover:text-foreground"
+            }`}
+            title="Open Apple Calendar"
+          >
+            <Calendar className="size-4" />
+          </div>
+        </div>
+
+        {/* Apple-Style Round Calendar Popover: floats right OVER the common date bubbles */}
+        {open && (
+          <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-72 rounded-3xl border border-white/20 bg-card/95 p-4 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
           {/* Header: Chevrons + Month/Year */}
           <div className="mb-3 flex items-center justify-between px-1">
             <button
@@ -311,6 +312,7 @@ export function AppleDatePicker({
           </div>
         </div>
       )}
+      </div>
 
       {/* Bubble Pills: Today, Yesterday, etc. (kept and rounded like bubbles) */}
       {presets.length > 0 && (
