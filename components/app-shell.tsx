@@ -31,7 +31,16 @@ export function AppShell() {
   const [page, setPage] = useState<Page>(() =>
     currentUser?.role === "admin" ? "dashboard" : "inventory"
   )
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const handleToggleMenu = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setMobileMenuOpen((prev) => !prev)
+    } else {
+      setDesktopSidebarOpen((prev) => !prev)
+    }
+  }
 
   // Keep role-specific pages inaccessible even if a stale navigation state remains.
   useEffect(() => {
@@ -53,48 +62,60 @@ export function AppShell() {
   }, [page, currentUser])
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background md:flex-row">
-      {/* Responsive Sidebar (Desktop Static + Mobile Slide-over) */}
-      <Sidebar
-        page={page}
-        onNavigate={setPage}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-      />
+    <div className="flex h-screen flex-col overflow-hidden bg-background">
+      {/* Universal Top Header with Menu Button (Visible on ALL screen sizes) */}
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border bg-background/80 px-3 sm:px-4 backdrop-blur-md z-30">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={handleToggleMenu}
+            className="flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 cursor-pointer"
+            aria-label="Toggle navigation menu"
+            title={desktopSidebarOpen ? "Collapse menu" : "Expand menu"}
+          >
+            <Menu className="size-5" />
+          </button>
 
-      {/* Main Content Area */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Mobile Top Navigation Bar (Visible only on screens < md) */}
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border bg-background/80 px-4 backdrop-blur-md md:hidden">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
-              aria-label="Open mobile navigation menu"
-            >
-              <Menu className="size-5" />
-            </button>
-
-            <div className="flex items-center gap-2">
-              <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Boxes className="size-4" />
-              </div>
-              <span className="text-sm font-semibold tracking-tight text-foreground">Asset Management</span>
+          <div className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+              <Boxes className="size-4" />
             </div>
+            <span className="text-sm font-semibold tracking-tight text-foreground">Asset Management</span>
           </div>
 
+          {/* Current Page Pill (Desktop) */}
+          <div className="hidden sm:flex items-center gap-1.5 ml-2 pl-3 border-l border-border/60">
+            <span className="size-1.5 rounded-full bg-primary" />
+            <span className="text-xs font-medium text-muted-foreground capitalize">
+              {page === "activity-center"
+                ? "Activity Center"
+                : page === "ai-usage"
+                ? "AI Usage"
+                : page === "product-finder"
+                ? "AI Product Finder"
+                : page === "request-device"
+                ? "Request a Device"
+                : page}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
           <NotificationCenter onNavigate={setPage} />
-        </header>
+        </div>
+      </header>
 
-        {/* Scrollable Page Body */}
+      {/* Main Area: Sidebar + Scrollable Page Body */}
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar
+          page={page}
+          onNavigate={setPage}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+          desktopOpen={desktopSidebarOpen}
+        />
+
         <main className="flex-1 overflow-y-auto">
-          {/* Desktop Notification Header (Visible only on md+) */}
-          <div className="mx-auto hidden max-w-6xl justify-end px-6 pt-5 md:flex md:px-10">
-            <NotificationCenter onNavigate={setPage} />
-          </div>
-
-          {/* Page Container with mobile-optimized padding */}
           <div
             key={page}
             className="animate-mac-fade-in mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 md:px-10 md:py-8"

@@ -52,11 +52,13 @@ export function Sidebar({
   onNavigate,
   mobileOpen,
   onCloseMobile,
+  desktopOpen = true,
 }: {
   page: Page
   onNavigate: (p: Page) => void
   mobileOpen?: boolean
   onCloseMobile?: () => void
+  desktopOpen?: boolean
 }) {
   const { currentUser, tickets, notifications, theme, toggleTheme, logout } = useStore()
   const isAdmin = currentUser?.role === "admin"
@@ -193,9 +195,16 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop Static Sidebar */}
-      <aside className="mac-glass hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border md:flex">
-        {renderContent(false)}
+      {/* Desktop Collapsible Sidebar (macOS style) */}
+      <aside
+        className={`mac-glass shrink-0 flex-col border-r border-sidebar-border transition-all duration-200 ease-in-out hidden md:flex ${
+          desktopOpen ? "w-60 opacity-100" : "w-0 overflow-hidden border-r-0 opacity-0 pointer-events-none"
+        }`}
+        aria-label="Desktop Navigation Sidebar"
+      >
+        <div className="flex w-60 h-full flex-col">
+          {renderContent(false)}
+        </div>
       </aside>
 
       {/* Mobile Backdrop Overlay */}
