@@ -72,20 +72,23 @@ export function SpendingTracker() {
             {Math.round((total / budget) * 100)}% used
           </span>
         </div>
-        <div className="grid h-64 grid-cols-12 items-end gap-2 sm:gap-4">
-          {months.map((monthName, index) => {
-            const value = values[index] ?? 0
-            return (
-              <div key={monthName} className="flex h-full flex-col items-center justify-end gap-2">
-                <div
-                  className="w-full rounded-t-lg bg-primary/80 transition-all hover:bg-primary"
-                  style={{ height: `${Math.max((value / max) * 88, value ? 5 : 0)}%` }}
-                  title={`${monthName}: $${value.toLocaleString()}`}
-                />
-                <span className="text-[10px] text-muted-foreground">{monthName}</span>
-              </div>
-            )
-          })}
+
+        <div className="overflow-x-auto pb-2">
+          <div className="grid h-64 min-w-[460px] grid-cols-12 items-end gap-2 sm:min-w-0 sm:gap-4">
+            {months.map((monthName, index) => {
+              const value = values[index] ?? 0
+              return (
+                <div key={monthName} className="flex h-full flex-col items-center justify-end gap-2">
+                  <div
+                    className="w-full rounded-t-lg bg-primary/80 transition-all hover:bg-primary"
+                    style={{ height: `${Math.max((value / max) * 88, value ? 5 : 0)}%` }}
+                    title={`${monthName}: $${value.toLocaleString()}`}
+                  />
+                  <span className="text-[10px] text-muted-foreground">{monthName}</span>
+                </div>
+              )
+            })}
+          </div>
         </div>
       </section>
     </div>

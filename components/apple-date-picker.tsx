@@ -214,7 +214,7 @@ export function AppleDatePicker({
 
         {/* Apple-Style Round Calendar Popover: floats right OVER the common date bubbles */}
         {open && (
-          <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-72 rounded-3xl border border-white/20 bg-card/95 p-4 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-72 max-w-[calc(100vw-2rem)] rounded-3xl border border-white/20 bg-card/95 p-4 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
           {/* Header: Chevrons + Month/Year */}
           <div className="mb-3 flex items-center justify-between px-1">
             <button

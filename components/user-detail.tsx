@@ -122,11 +122,11 @@ export function UserDetail({ user, onClose }: { user: User; onClose: () => void 
 
   return (
     <div
-      className="animate-mac-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-sm"
+      className="animate-mac-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-2.5 sm:p-4 backdrop-blur-sm"
       onMouseDown={onClose}
     >
       <div
-        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.4rem] border border-white/30"
+        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[94vh] sm:max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl sm:rounded-[1.4rem] border border-white/30"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}

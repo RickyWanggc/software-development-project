@@ -96,7 +96,7 @@ export function AppleSelect<T extends string>({
 
         {/* Apple-Style Rounded Popover Menu */}
         {open && (
-          <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-full min-w-[200px] rounded-2xl border border-white/20 bg-card/95 p-1.5 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-full min-w-[200px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/20 bg-card/95 p-1.5 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex flex-col gap-0.5">
               {options.map((opt) => {
                 const isSelected = opt.value === value

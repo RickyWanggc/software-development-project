@@ -169,13 +169,13 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-2.5 sm:p-4 backdrop-blur-sm"
       onMouseDown={onClose}
     >
       <form
         onSubmit={submit}
         onMouseDown={(event) => event.stopPropagation()}
-        className="mac-glass-strong mac-shadow-lg max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/20 p-6"
+        className="mac-glass-strong mac-shadow-lg max-h-[94vh] sm:max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl sm:rounded-3xl border border-white/20 p-4 sm:p-6"
       >
         <div className="mb-5 flex items-start justify-between">
           <div>

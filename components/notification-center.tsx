@@ -33,7 +33,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate?: (page: any) =>
       </button>
 
       {open && (
-        <div className="animate-mac-scale-in absolute right-0 top-12 z-50 w-84 rounded-2xl border border-border bg-card p-3 shadow-2xl">
+        <div className="animate-mac-scale-in absolute right-0 top-12 z-50 w-[calc(100vw-2rem)] sm:w-84 max-w-sm rounded-2xl border border-border bg-card p-3 shadow-2xl">
           <div className="flex items-center justify-between border-b border-border px-2 pb-3">
             <div>
               <h2 className="text-sm font-semibold">Notifications</h2>
