@@ -94,10 +94,10 @@ export function AppleSelect<T extends string>({
           </div>
         </div>
 
-        {/* Apple-Style Rounded Popover Menu */}
+        {/* Apple-Style Rounded Popover Menu (Matching Apple Calendar rounded-3xl aesthetic) */}
         {open && (
-          <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-full min-w-[200px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/20 bg-card/95 p-1.5 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex flex-col gap-0.5">
+          <div className="absolute left-0 top-[calc(100%+6px)] z-50 w-full min-w-[210px] max-w-[calc(100vw-2rem)] rounded-3xl border border-white/20 bg-card/95 p-2 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex flex-col gap-1">
               {options.map((opt) => {
                 const isSelected = opt.value === value
                 return (
@@ -108,10 +108,10 @@ export function AppleSelect<T extends string>({
                       onChange(opt.value)
                       setOpen(false)
                     }}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition-all ${
+                    className={`flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-all cursor-pointer ${
                       isSelected
                         ? "bg-primary/10 text-primary font-semibold"
-                        : "text-foreground hover:bg-muted"
+                        : "text-foreground hover:bg-muted active:scale-[0.99]"
                     }`}
                   >
                     <div className="flex items-center gap-2.5">

@@ -18,6 +18,9 @@ import {
   Layers,
 } from "lucide-react"
 
+import { AppleSelect, type AppleSelectOption } from "./apple-select"
+import { AppleDatePicker } from "./apple-date-picker"
+
 const statuses: DeviceStatus[] = ["available", "assigned", "maintenance", "retired"]
 const types: DeviceType[] = [
   "laptop",
@@ -29,6 +32,19 @@ const types: DeviceType[] = [
   "server",
   "network",
 ]
+
+function parseIsoDate(isoStr: string): Date {
+  const [y, m, d] = isoStr.split("-").map(Number)
+  if (!y || !m || !d) return new Date()
+  return new Date(y, m - 1, d)
+}
+
+function formatIsoDate(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, "0")
+  const d = String(date.getDate()).padStart(2, "0")
+  return `${y}-${m}-${d}`
+}
 
 export function DeviceDetail({
   device,
@@ -61,6 +77,56 @@ export function DeviceDetail({
   const Icon = deviceIcons[draft.type]
   const assignee = users.find((u) => u.id === draft.assignedTo)
   const meta = statusMeta[draft.status]
+
+  const statusOptions: AppleSelectOption<DeviceStatus>[] = useMemo(() => {
+    return statuses.map((s) => {
+      const m = statusMeta[s]
+      return {
+        value: s,
+        label: m.label,
+        icon: <span className={`size-2 rounded-full ${m.dot}`} />,
+      }
+    })
+  }, [])
+
+  const typeOptions: AppleSelectOption<DeviceType>[] = useMemo(() => {
+    return types.map((t) => {
+      const TIcon = deviceIcons[t]
+      return {
+        value: t,
+        label: deviceTypeLabels[t] || t,
+        icon: <TIcon className="size-4 text-muted-foreground" />,
+      }
+    })
+  }, [])
+
+  const purchaseDatePresets = useMemo(() => {
+    const now = new Date()
+    return [
+      { label: "Today", date: formatIsoDate(now) },
+      { label: "Yesterday", date: formatIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) },
+      { label: "1 Month Ago", date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())) },
+      { label: "3 Months Ago", date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 3, now.getDate())) },
+      { label: "6 Months Ago", date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 6, now.getDate())) },
+      { label: "1 Year Ago", date: formatIsoDate(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate())) },
+      { label: "2 Years Ago", date: formatIsoDate(new Date(now.getFullYear() - 2, now.getMonth(), now.getDate())) },
+      { label: "3 Years Ago", date: formatIsoDate(new Date(now.getFullYear() - 3, now.getMonth(), now.getDate())) },
+    ]
+  }, [])
+
+  const warrantyDatePresets = useMemo(() => {
+    const baseDate = draft.purchaseDate ? parseIsoDate(draft.purchaseDate) : new Date()
+    const baseLabel = draft.purchaseDate ? "from purchase" : "from today"
+
+    return [
+      { label: "+1 Year", sub: `1 yr ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 1, baseDate.getMonth(), baseDate.getDate())) },
+      { label: "+2 Years", sub: `2 yrs ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 2, baseDate.getMonth(), baseDate.getDate())) },
+      { label: "+3 Years (AppleCare+ / Pro)", sub: `3 yrs ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 3, baseDate.getMonth(), baseDate.getDate())) },
+      { label: "+4 Years", sub: `4 yrs ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 4, baseDate.getMonth(), baseDate.getDate())) },
+      { label: "+5 Years", sub: `5 yrs ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 5, baseDate.getMonth(), baseDate.getDate())) },
+      { label: "90 Days", sub: `90 days ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getTime() + 90 * 86400000)) },
+    ]
+  }, [draft.purchaseDate])
 
   // Filter device-specific history directly from activityLogs
   const deviceHistory = useMemo(() => {
@@ -195,48 +261,36 @@ export function DeviceDetail({
         {/* Tab 1: Overview */}
         {activeTab === "overview" && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 overflow-y-auto p-4 sm:p-5">
-            <Field label="Status">
-              {editing ? (
-                <select
-                  value={draft.status}
-                  onChange={(e) =>
-                    setDraft({ ...draft, status: e.target.value as DeviceStatus })
-                  }
-                  className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
-                >
-                  {statuses.map((s) => (
-                    <option key={s} value={s} className="capitalize">
-                      {statusMeta[s].label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
+            {editing ? (
+              <AppleSelect<DeviceStatus>
+                label="Status"
+                value={draft.status}
+                onChange={(val) => setDraft({ ...draft, status: val })}
+                options={statusOptions}
+              />
+            ) : (
+              <Field label="Status">
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${meta.chip}`}
                 >
                   <span className={`size-1.5 rounded-full ${meta.dot}`} />
                   {meta.label}
                 </span>
-              )}
-            </Field>
+              </Field>
+            )}
 
-            <Field label="Type">
-              {editing ? (
-                <select
-                  value={draft.type}
-                  onChange={(e) => setDraft({ ...draft, type: e.target.value as DeviceType })}
-                  className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm capitalize outline-none focus:ring-2 focus:ring-ring"
-                >
-                  {types.map((t) => (
-                    <option key={t} value={t}>
-                      {deviceTypeLabels[t]}
-                    </option>
-                  ))}
-                </select>
-              ) : (
+            {editing ? (
+              <AppleSelect<DeviceType>
+                label="Type"
+                value={draft.type}
+                onChange={(val) => setDraft({ ...draft, type: val })}
+                options={typeOptions}
+              />
+            ) : (
+              <Field label="Type">
                 <p className="text-sm">{deviceTypeLabels[draft.type]}</p>
-              )}
-            </Field>
+              </Field>
+            )}
 
             {isAdmin && (
               <EditableField
@@ -256,24 +310,39 @@ export function DeviceDetail({
             />
 
             {isAdmin && (
-              <EditableField
-                label="Purchase Date"
-                type="date"
-                editing={editing}
-                value={draft.purchaseDate}
-                onChange={(v) => setDraft({ ...draft, purchaseDate: v })}
-              />
+              editing ? (
+                <AppleDatePicker
+                  label="Purchase Date"
+                  value={draft.purchaseDate}
+                  onChange={(val) => setDraft({ ...draft, purchaseDate: val })}
+                  presets={purchaseDatePresets}
+                  placeholder="Select purchase date…"
+                />
+              ) : (
+                <Field label="Purchase Date">
+                  <p className={`text-sm ${!draft.purchaseDate ? "text-muted-foreground" : ""}`}>
+                    {draft.purchaseDate || "Not specified"}
+                  </p>
+                </Field>
+              )
             )}
 
             {isAdmin && (
-              <EditableField
-                label="Warranty Expiration"
-                type="date"
-                editing={editing}
-                value={draft.warrantyExpirationDate || ""}
-                placeholder="Not specified"
-                onChange={(v) => setDraft({ ...draft, warrantyExpirationDate: v })}
-              />
+              editing ? (
+                <AppleDatePicker
+                  label="Warranty Expiration"
+                  value={draft.warrantyExpirationDate || ""}
+                  onChange={(val) => setDraft({ ...draft, warrantyExpirationDate: val })}
+                  presets={warrantyDatePresets}
+                  placeholder="Select warranty expiration…"
+                />
+              ) : (
+                <Field label="Warranty Expiration">
+                  <p className={`text-sm ${!draft.warrantyExpirationDate ? "text-muted-foreground" : ""}`}>
+                    {draft.warrantyExpirationDate || "Not specified"}
+                  </p>
+                </Field>
+              )
             )}
 
             {isAdmin && (
@@ -518,7 +587,7 @@ function EditableField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={`w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring ${
+          className={`w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/30 ${
             mono ? "font-mono" : ""
           }`}
         />
