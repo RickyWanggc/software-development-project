@@ -17,6 +17,7 @@ import { AiUsagePage } from "./ai-usage-page"
 import { NotificationsPage } from "./notifications-page"
 import { DeviceDetail } from "./device-detail"
 import { UserDetail } from "./user-detail"
+import { Boxes, Menu } from "lucide-react"
 
 export function AppShell() {
   const {
@@ -30,6 +31,7 @@ export function AppShell() {
   const [page, setPage] = useState<Page>(() =>
     currentUser?.role === "admin" ? "dashboard" : "inventory"
   )
+  const [menuOpen, setMenuOpen] = useState(false)
 
   // Keep role-specific pages inaccessible even if a stale navigation state remains.
   useEffect(() => {
@@ -51,28 +53,79 @@ export function AppShell() {
   }, [page, currentUser])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar page={page} onNavigate={setPage} />
-      <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-6xl justify-end px-6 pt-5 md:px-10">
+    <div className="flex h-screen flex-col overflow-hidden bg-background">
+      {/* Universal Top Header with Menu Button (Visible on ALL screen sizes) */}
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border bg-background/80 px-3 sm:px-4 backdrop-blur-md z-30">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 cursor-pointer"
+            aria-label="Open menu"
+            title="Open menu"
+          >
+            <Menu className="size-5" />
+          </button>
+
+          <div className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+              <Boxes className="size-4" />
+            </div>
+            <span className="text-sm font-semibold tracking-tight text-foreground">Asset Management</span>
+          </div>
+
+          {/* Current Page Pill (Desktop) */}
+          <div className="hidden sm:flex items-center gap-1.5 ml-2 pl-3 border-l border-border/60">
+            <span className="size-1.5 rounded-full bg-primary" />
+            <span className="text-xs font-medium text-muted-foreground capitalize">
+              {page === "activity-center"
+                ? "Activity Center"
+                : page === "ai-usage"
+                ? "AI Usage"
+                : page === "product-finder"
+                ? "AI Product Finder"
+                : page === "request-device"
+                ? "Request a Device"
+                : page}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
           <NotificationCenter onNavigate={setPage} />
         </div>
-        <div key={page} className="animate-mac-fade-in mx-auto max-w-6xl px-6 py-8 md:px-10">
-          {page === "dashboard" && currentUser?.role === "admin" && (
-            <AdminDashboard onNavigate={setPage} />
-          )}
-          {page === "inventory" && <InventoryPage />}
-          {page === "activity-center" && currentUser?.role === "admin" && <ActivityCenterPage />}
-          {page === "ai-usage" && currentUser?.role === "admin" && <AiUsagePage />}
-          {page === "notifications" && <NotificationsPage />}
-          {page === "product-finder" && <ProductFinder />}
-          {page === "request-device" && <TicketForm />}
-          {page === "profile" && <ProfilePage />}
-          {page === "tickets" && currentUser?.role === "admin" && <TicketsPage />}
-          {page === "users" && currentUser?.role === "admin" && <UsersPage />}
-          {page === "spending" && currentUser?.role === "admin" && <SpendingTracker />}
-        </div>
-      </main>
+      </header>
+
+      {/* Main Area: Sidebar + Scrollable Page Body */}
+      <div className="flex flex-1 overflow-hidden">
+        <Sidebar
+          page={page}
+          onNavigate={setPage}
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+        />
+
+        <main className="flex-1 overflow-y-auto">
+          <div
+            key={page}
+            className="animate-mac-fade-in mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 md:px-10 md:py-8"
+          >
+            {page === "dashboard" && currentUser?.role === "admin" && (
+              <AdminDashboard onNavigate={setPage} />
+            )}
+            {page === "inventory" && <InventoryPage />}
+            {page === "activity-center" && currentUser?.role === "admin" && <ActivityCenterPage />}
+            {page === "ai-usage" && currentUser?.role === "admin" && <AiUsagePage />}
+            {page === "notifications" && <NotificationsPage />}
+            {page === "product-finder" && <ProductFinder />}
+            {page === "request-device" && <TicketForm />}
+            {page === "profile" && <ProfilePage />}
+            {page === "tickets" && currentUser?.role === "admin" && <TicketsPage />}
+            {page === "users" && currentUser?.role === "admin" && <UsersPage />}
+            {page === "spending" && currentUser?.role === "admin" && <SpendingTracker />}
+          </div>
+        </main>
+      </div>
 
       {/* Global Modals triggered from Activity Center or Dashboard */}
       {selectedDeviceForModal && (

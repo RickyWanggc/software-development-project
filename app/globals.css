@@ -145,6 +145,15 @@
   .mac-shadow-lg {
     box-shadow: 0 12px 48px -12px oklch(0 0 0 / 28%), 0 2px 8px -2px oklch(0 0 0 / 10%);
   }
+  .desktop-sidebar {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .desktop-sidebar {
+      display: flex !important;
+      width: 15rem;
+    }
+  }
 }
 
 @keyframes mac-scale-in {

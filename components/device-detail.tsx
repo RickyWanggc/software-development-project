@@ -118,11 +118,11 @@ export function DeviceDetail({
 
   return (
     <div
-      className="animate-mac-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-sm"
+      className="animate-mac-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-2.5 sm:p-4 backdrop-blur-sm"
       onMouseDown={onClose}
     >
       <div
-        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-[1.4rem] border border-white/30"
+        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[94vh] sm:max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl sm:rounded-[1.4rem] border border-white/30"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -194,7 +194,7 @@ export function DeviceDetail({
 
         {/* Tab 1: Overview */}
         {activeTab === "overview" && (
-          <div className="grid grid-cols-2 gap-x-5 gap-y-4 overflow-y-auto p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 overflow-y-auto p-4 sm:p-5">
             <Field label="Status">
               {editing ? (
                 <select
@@ -258,9 +258,21 @@ export function DeviceDetail({
             {isAdmin && (
               <EditableField
                 label="Purchase Date"
+                type="date"
                 editing={editing}
                 value={draft.purchaseDate}
                 onChange={(v) => setDraft({ ...draft, purchaseDate: v })}
+              />
+            )}
+
+            {isAdmin && (
+              <EditableField
+                label="Warranty Expiration"
+                type="date"
+                editing={editing}
+                value={draft.warrantyExpirationDate || ""}
+                placeholder="Not specified"
+                onChange={(v) => setDraft({ ...draft, warrantyExpirationDate: v })}
               />
             )}
 
@@ -488,6 +500,7 @@ function EditableField({
   onChange,
   mono,
   placeholder,
+  type = "text",
 }: {
   label: string
   editing: boolean
@@ -495,11 +508,13 @@ function EditableField({
   onChange: (v: string) => void
   mono?: boolean
   placeholder?: string
+  type?: string
 }) {
   return (
     <Field label={label}>
       {editing ? (
         <input
+          type={type}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}

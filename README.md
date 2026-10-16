@@ -111,7 +111,7 @@ __QR Code Integration__
 __Prerequisites__
 - Node.js (Latest LTS)
 - npm
-- MongoDB
+- Firebase Cloud Firestore (it-inventory-77f15)
 
 __Installation__
 - git clone <repository-url>

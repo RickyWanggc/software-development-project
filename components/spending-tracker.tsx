@@ -5,25 +5,102 @@ import { BarChart3, CalendarDays, DollarSign, TrendingUp } from "lucide-react"
 import { useStore } from "@/lib/store"
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const spendingByYear: Record<string, number[]> = {
-  "2026": [4200, 3100, 5800, 4600, 7200, 6400, 8100, 5300, 0, 0, 0, 0],
-  "2025": [3800, 4100, 3500, 4900, 5600, 5200, 6100, 4700, 5900, 6200, 6800, 7300],
-}
 
 export function SpendingTracker() {
-  const { currentUser } = useStore()
+  const { currentUser, spendingRecords } = useStore()
   const [year, setYear] = useState("2026")
-  const values = spendingByYear[year]
+
+  const record = useMemo(() => {
+    return (
+      spendingRecords.find((r) => r.year === year) || {
+        year,
+        monthlySpending: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        annualBudget: 84000,
+      }
+    )
+  }, [spendingRecords, year])
+
+  const values = record.monthlySpending
+  const budget = record.annualBudget || 84000
   const total = useMemo(() => values.reduce((sum, value) => sum + value, 0), [values])
   const max = Math.max(...values, 1)
 
+  const availableYears = useMemo(() => {
+    const years = Array.from(new Set([...spendingRecords.map((r) => r.year), "2026", "2025"]))
+    return years.sort((a, b) => Number(b) - Number(a))
+  }, [spendingRecords])
+
   if (currentUser?.role !== "admin") return null
 
-  return <div className="flex flex-col gap-6">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight">Annual Spending Tracker</h1><p className="text-sm text-muted-foreground">Monitor equipment spending by year and month.</p></div><label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm"><CalendarDays className="size-4 text-muted-foreground" /><span className="sr-only">Year</span><select value={year} onChange={(event) => setYear(event.target.value)} className="bg-transparent font-medium outline-none"><option>2026</option><option>2025</option></select></label></header>
-    <div className="grid gap-3 sm:grid-cols-3"><Metric icon={DollarSign} label={`${year} spending`} value={`$${total.toLocaleString()}`} /><Metric icon={TrendingUp} label="Monthly average" value={`$${Math.round(total / 12).toLocaleString()}`} /><Metric icon={BarChart3} label="Annual budget" value="$84,000" /></div>
-    <section className="mac-shadow rounded-2xl border border-border/70 bg-card p-5"><div className="mb-6 flex items-center justify-between"><div><h2 className="font-semibold">Monthly breakdown</h2><p className="text-sm text-muted-foreground">Actual spending across the selected year</p></div><span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">${Math.round((total / 84000) * 100)}% used</span></div><div className="grid h-64 grid-cols-12 items-end gap-2 sm:gap-4">{values.map((value, index) => <div key={months[index]} className="flex h-full flex-col items-center justify-end gap-2"><div className="w-full rounded-t-lg bg-primary/80 transition-all hover:bg-primary" style={{ height: `${Math.max((value / max) * 88, value ? 5 : 0)}%` }} title={`${months[index]}: $${value.toLocaleString()}`} /><span className="text-[10px] text-muted-foreground">{months[index]}</span></div>)}</div></section>
-  </div>
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Annual Spending Tracker</h1>
+          <p className="text-sm text-muted-foreground">Monitor equipment spending by year and month.</p>
+        </div>
+        <label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
+          <CalendarDays className="size-4 text-muted-foreground" />
+          <span className="sr-only">Year</span>
+          <select
+            value={year}
+            onChange={(event) => setYear(event.target.value)}
+            className="bg-transparent font-medium outline-none cursor-pointer"
+          >
+            {availableYears.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Metric icon={DollarSign} label={`${year} spending`} value={`$${total.toLocaleString()}`} />
+        <Metric icon={TrendingUp} label="Monthly average" value={`$${Math.round(total / 12).toLocaleString()}`} />
+        <Metric icon={BarChart3} label="Annual budget" value={`$${budget.toLocaleString()}`} />
+      </div>
+
+      <section className="mac-shadow rounded-2xl border border-border/70 bg-card p-5">
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <h2 className="font-semibold">Monthly breakdown</h2>
+            <p className="text-sm text-muted-foreground">Actual spending across the selected year</p>
+          </div>
+          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+            {Math.round((total / budget) * 100)}% used
+          </span>
+        </div>
+
+        <div className="overflow-x-auto pb-2">
+          <div className="grid h-64 min-w-[460px] grid-cols-12 items-end gap-2 sm:min-w-0 sm:gap-4">
+            {months.map((monthName, index) => {
+              const value = values[index] ?? 0
+              return (
+                <div key={monthName} className="flex h-full flex-col items-center justify-end gap-2">
+                  <div
+                    className="w-full rounded-t-lg bg-primary/80 transition-all hover:bg-primary"
+                    style={{ height: `${Math.max((value / max) * 88, value ? 5 : 0)}%` }}
+                    title={`${monthName}: $${value.toLocaleString()}`}
+                  />
+                  <span className="text-[10px] text-muted-foreground">{monthName}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+    </div>
+  )
 }
 
-function Metric({ icon: Icon, label, value }: { icon: typeof DollarSign; label: string; value: string }) { return <div className="mac-shadow rounded-2xl border border-border/70 bg-card p-4"><Icon className="mb-3 size-5 text-primary" /><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold">{value}</p></div> }
+function Metric({ icon: Icon, label, value }: { icon: typeof DollarSign; label: string; value: string }) {
+  return (
+    <div className="mac-shadow rounded-2xl border border-border/70 bg-card p-4">
+      <Icon className="mb-3 size-5 text-primary" />
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 text-xl font-semibold">{value}</p>
+    </div>
+  )
+}

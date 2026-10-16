@@ -217,7 +217,7 @@ export function AiUsagePage() {
       {/* Searchable and Filterable Table */}
       <section className="mac-shadow overflow-hidden rounded-3xl border border-border/70 bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="border-b border-border/60 bg-muted/30 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-5 py-3.5">User</th>

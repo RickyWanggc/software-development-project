@@ -1,11 +1,27 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
 import type { Device, DeviceStatus, DeviceType } from "@/lib/types"
+import { AppleDatePicker } from "./apple-date-picker"
+import { AppleSelect, type AppleSelectOption } from "./apple-select"
+import { deviceIcons, deviceTypeLabels, statusMeta } from "@/lib/device-ui"
 
 const types: DeviceType[] = ["laptop", "desktop", "monitor", "phone", "tablet", "peripheral", "server", "network"]
 const statuses: DeviceStatus[] = ["available", "assigned", "maintenance", "retired"]
+
+function parseIsoDate(isoStr: string): Date {
+  const [y, m, d] = isoStr.split("-").map(Number)
+  if (!y || !m || !d) return new Date()
+  return new Date(y, m - 1, d)
+}
+
+function formatIsoDate(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, "0")
+  const d = String(date.getDate()).padStart(2, "0")
+  return `${y}-${m}-${d}`
+}
 
 export function AddDeviceForm({ onClose }: { onClose: () => void }) {
   const { addDevice } = useStore()
@@ -27,6 +43,106 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
 
   const update = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }))
+
+  // Purchase date presets list
+  const purchaseDatePresets = useMemo(() => {
+    const now = new Date()
+    return [
+      {
+        label: "Today",
+        date: formatIsoDate(now),
+      },
+      {
+        label: "Yesterday",
+        date: formatIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)),
+      },
+      {
+        label: "1 Month Ago",
+        date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())),
+      },
+      {
+        label: "3 Months Ago",
+        date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 3, now.getDate())),
+      },
+      {
+        label: "6 Months Ago",
+        date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 6, now.getDate())),
+      },
+      {
+        label: "1 Year Ago",
+        date: formatIsoDate(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate())),
+      },
+      {
+        label: "2 Years Ago",
+        date: formatIsoDate(new Date(now.getFullYear() - 2, now.getMonth(), now.getDate())),
+      },
+      {
+        label: "3 Years Ago",
+        date: formatIsoDate(new Date(now.getFullYear() - 3, now.getMonth(), now.getDate())),
+      },
+    ]
+  }, [])
+
+  // Warranty date presets list (dynamically calculated relative to purchase date)
+  const warrantyDatePresets = useMemo(() => {
+    const baseDate = form.purchaseDate ? parseIsoDate(form.purchaseDate) : new Date()
+    const baseLabel = form.purchaseDate ? "from purchase" : "from today"
+
+    return [
+      {
+        label: "+1 Year",
+        sub: `1 yr ${baseLabel}`,
+        date: formatIsoDate(new Date(baseDate.getFullYear() + 1, baseDate.getMonth(), baseDate.getDate())),
+      },
+      {
+        label: "+2 Years",
+        sub: `2 yrs ${baseLabel}`,
+        date: formatIsoDate(new Date(baseDate.getFullYear() + 2, baseDate.getMonth(), baseDate.getDate())),
+      },
+      {
+        label: "+3 Years (AppleCare+ / Pro)",
+        sub: `3 yrs ${baseLabel}`,
+        date: formatIsoDate(new Date(baseDate.getFullYear() + 3, baseDate.getMonth(), baseDate.getDate())),
+      },
+      {
+        label: "+4 Years",
+        sub: `4 yrs ${baseLabel}`,
+        date: formatIsoDate(new Date(baseDate.getFullYear() + 4, baseDate.getMonth(), baseDate.getDate())),
+      },
+      {
+        label: "+5 Years",
+        sub: `5 yrs ${baseLabel}`,
+        date: formatIsoDate(new Date(baseDate.getFullYear() + 5, baseDate.getMonth(), baseDate.getDate())),
+      },
+      {
+        label: "90 Days",
+        sub: `90 days ${baseLabel}`,
+        date: formatIsoDate(new Date(baseDate.getTime() + 90 * 86400000)),
+      },
+    ]
+  }, [form.purchaseDate])
+
+  const typeOptions: AppleSelectOption<DeviceType>[] = useMemo(() => {
+    return types.map((t) => {
+      const Icon = deviceIcons[t]
+      return {
+        value: t,
+        label: deviceTypeLabels[t] || t,
+        icon: <Icon className="size-4 text-muted-foreground" />,
+      }
+    })
+  }, [])
+
+  const statusOptions: AppleSelectOption<DeviceStatus>[] = useMemo(() => {
+    return statuses.map((s) => {
+      const meta = statusMeta[s]
+      return {
+        value: s,
+        label: meta.label,
+        icon: <span className={`size-2 rounded-full ${meta.dot}`} />,
+      }
+    })
+  }, [])
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
@@ -53,13 +169,13 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-2.5 sm:p-4 backdrop-blur-sm"
       onMouseDown={onClose}
     >
       <form
         onSubmit={submit}
         onMouseDown={(event) => event.stopPropagation()}
-        className="mac-glass-strong mac-shadow-lg max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/20 p-6"
+        className="mac-glass-strong mac-shadow-lg max-h-[94vh] sm:max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl sm:rounded-3xl border border-white/20 p-4 sm:p-6"
       >
         <div className="mb-5 flex items-start justify-between">
           <div>
@@ -68,7 +184,7 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
               Create an inventory record saved in Firebase Firestore with live audit logging.
             </p>
           </div>
-          <button type="button" onClick={onClose} className="text-muted-foreground">
+          <button type="button" onClick={onClose} className="text-muted-foreground hover:text-foreground">
             Close
           </button>
         </div>
@@ -81,8 +197,6 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
               ["model", "Model"],
               ["serialNumber", "Serial number"],
               ["assetTag", "Asset tag"],
-              ["purchaseDate", "Purchase date"],
-              ["warrantyExpirationDate", "Warranty expiration"],
               ["location", "Location"],
             ] as const
           ).map(([key, label]) => (
@@ -97,37 +211,48 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
             </label>
           ))}
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-            Type
-            <select
-              value={form.type}
-              onChange={(e) => update("type", e.target.value)}
-              className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-            >
-              {types.map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-            </select>
-          </label>
+          {/* Purchase Date Field with Apple Round Calendar & Bubble Pills */}
+          <AppleDatePicker
+            label="Purchase date"
+            required
+            value={form.purchaseDate}
+            onChange={(val) => update("purchaseDate", val)}
+            presets={purchaseDatePresets}
+            placeholder="Select purchase date…"
+          />
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-            Status
-            <select
-              value={form.status}
-              onChange={(e) => update("status", e.target.value)}
-              className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-            >
-              {statuses.map((status) => (
-                <option key={status}>{status}</option>
-              ))}
-            </select>
-          </label>
+          {/* Warranty Expiration Field with Apple Round Calendar & Bubble Pills */}
+          <AppleDatePicker
+            label="Warranty expiration"
+            required
+            value={form.warrantyExpirationDate}
+            onChange={(val) => update("warrantyExpirationDate", val)}
+            presets={warrantyDatePresets}
+            placeholder="Select warranty expiration…"
+          />
+
+          {/* Apple-Style Type Dropdown */}
+          <AppleSelect<DeviceType>
+            label="Type"
+            value={form.type}
+            onChange={(val) => update("type", val)}
+            options={typeOptions}
+          />
+
+          {/* Apple-Style Status Dropdown */}
+          <AppleSelect<DeviceStatus>
+            label="Status"
+            value={form.status}
+            onChange={(val) => update("status", val)}
+            options={statusOptions}
+          />
 
           <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground sm:col-span-2">
             Notes
             <textarea
               value={form.notes}
               onChange={(e) => update("notes", e.target.value)}
+              placeholder="Add device specs, purchase order numbers, warranty terms…"
               className="min-h-20 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
             />
           </label>

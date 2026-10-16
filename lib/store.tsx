@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import { initialActivityLogs, initialDevices, initialTickets, initialUsers } from "./data"
+import { initialActivityLogs, initialDevices, initialSpending, initialTickets, initialUsers } from "./data"
 import type {
   ActivityActionType,
   ActivityLog,
@@ -18,6 +18,7 @@ import type {
   DeviceStatus,
   Notification,
   Role,
+  SpendingRecord,
   Ticket,
   TicketAttachment,
   TicketPriority,
@@ -51,6 +52,7 @@ interface StoreValue {
   users: User[]
   devices: Device[]
   tickets: Ticket[]
+  spendingRecords: SpendingRecord[]
   notifications: Notification[]
   activityLogs: ActivityLog[]
   theme: "light" | "dark"
@@ -77,8 +79,9 @@ interface StoreValue {
     attachments?: TicketAttachment[],
     productUrl?: string,
     productSource?: Ticket["productSource"]
-  ) => void
-  setTicketStatus: (ticketId: string, status: TicketStatus) => void
+  ) => Promise<void>
+  setTicketStatus: (ticketId: string, status: TicketStatus) => Promise<void>
+  updateSpending: (year: string, monthlySpending: number[], annualBudget?: number) => Promise<void>
   logActivity: (
     log: Omit<ActivityLog, "id" | "timestamp" | "userId" | "userName" | "userEmail"> & {
       userId?: string
@@ -108,6 +111,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<User[]>(initialUsers)
   const [devices, setDevices] = useState<Device[]>(initialDevices)
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
+  const [spendingRecords, setSpendingRecords] = useState<SpendingRecord[]>(initialSpending)
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(initialActivityLogs)
   const [assignmentEvents, setAssignmentEvents] = useState<AssignmentEvent[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([
@@ -272,7 +276,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const markAllNotificationsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((notification) => ({ ...notification, read: true })))
-  }, [])
+    try {
+      const unread = notifications.filter((n) => !n.read)
+      await Promise.all(
+        unread.map((n) => updateDoc(doc(db, "notifications", n.id), { read: true }))
+      )
+    } catch (err) {
+      console.warn("Firestore markAllNotificationsRead note:", err)
+    }
+  }, [notifications])
 
   // -------------------------------------------------------------
   // AI Search Logger
@@ -499,7 +511,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const unsubNotifs = onSnapshot(
       collection(db, "notifications"),
-      (snapshot) => {
+      async (snapshot) => {
         if (!snapshot.empty) {
           const notifs: Notification[] = snapshot.docs.map((docSnap) => {
             const data = docSnap.data()
@@ -515,6 +527,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             }
           })
           setNotifications(notifs)
+        } else {
+          try {
+            const initialNotifsSeed = [
+              {
+                id: "n-1",
+                role: "admin",
+                title: "New ticket submitted",
+                message: "Studio Display requested by Priya Nair.",
+                createdAt: "Today, 9:42 AM",
+                read: false,
+                timestamp: serverTimestamp(),
+              },
+              {
+                id: "n-2",
+                role: "admin",
+                title: "Device assigned",
+                message: 'MacBook Pro 16" assigned to Jordan Lee.',
+                createdAt: "Yesterday",
+                read: true,
+                timestamp: serverTimestamp(),
+              },
+              {
+                id: "n-3",
+                role: "user",
+                title: "Request approved",
+                message: "Your MacBook Air request was approved.",
+                createdAt: "Today, 8:15 AM",
+                read: false,
+                timestamp: serverTimestamp(),
+              },
+              {
+                id: "n-4",
+                role: "user",
+                title: "Device assigned",
+                message: "A device has been assigned to your account.",
+                createdAt: "Aug 28",
+                read: true,
+                timestamp: serverTimestamp(),
+              },
+            ]
+            for (const item of initialNotifsSeed) {
+              await setDoc(doc(db, "notifications", item.id), item)
+            }
+          } catch (e) {
+            console.warn("Could not seed initial notifications:", e)
+          }
         }
       },
       (error) => {
@@ -522,6 +580,77 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     )
     return () => unsubNotifs()
+  }, [])
+
+  // -------------------------------------------------------------
+  // Real-time Firestore Sync: tickets collection
+  // -------------------------------------------------------------
+  useEffect(() => {
+    const unsubTickets = onSnapshot(
+      collection(db, "tickets"),
+      async (snapshot) => {
+        if (!snapshot.empty) {
+          const firestoreTickets: Ticket[] = snapshot.docs.map((d) => {
+            const data = d.data() as Ticket
+            return {
+              ...data,
+              id: d.id,
+            }
+          })
+          firestoreTickets.sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          )
+          setTickets(firestoreTickets)
+        } else {
+          try {
+            for (const t of initialTickets) {
+              await setDoc(doc(db, "tickets", t.id), t)
+            }
+          } catch (e) {
+            console.warn("Could not seed initial tickets:", e)
+          }
+        }
+      },
+      (error) => {
+        console.warn("Firestore tickets listener note:", error)
+      }
+    )
+    return () => unsubTickets()
+  }, [])
+
+  // -------------------------------------------------------------
+  // Real-time Firestore Sync: spending collection
+  // -------------------------------------------------------------
+  useEffect(() => {
+    const unsubSpending = onSnapshot(
+      collection(db, "spending"),
+      async (snapshot) => {
+        if (!snapshot.empty) {
+          const records: SpendingRecord[] = snapshot.docs.map((d) => {
+            const data = d.data()
+            return {
+              year: d.id,
+              monthlySpending: data.monthlySpending || [],
+              annualBudget: data.annualBudget || 84000,
+              updatedAt: data.updatedAt,
+            }
+          })
+          setSpendingRecords(records)
+        } else {
+          try {
+            for (const s of initialSpending) {
+              await setDoc(doc(db, "spending", s.year), s)
+            }
+          } catch (e) {
+            console.warn("Could not seed initial spending:", e)
+          }
+        }
+      },
+      (error) => {
+        console.warn("Firestore spending listener note:", error)
+      }
+    )
+    return () => unsubSpending()
   }, [])
 
   // -------------------------------------------------------------
@@ -1036,7 +1165,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Tickets
   // -------------------------------------------------------------
   const addTicket = useCallback(
-    (
+    async (
       deviceId: string,
       deviceRequested: string,
       reason: string,
@@ -1045,32 +1174,130 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       attachments?: TicketAttachment[],
       productUrl?: string,
       productSource?: Ticket["productSource"]
-    ) => {
+    ): Promise<void> => {
       if (!currentUser) return
-      setTickets((prev) => [
-        {
-          id: `t-${Date.now()}`,
-          userId: currentUser.id,
-          deviceId,
-          deviceRequested,
+      const newTicketId = `t-${Date.now()}`
+      const newTicket: Ticket = {
+        id: newTicketId,
+        userId: currentUser.id,
+        deviceId,
+        deviceRequested,
+        reason,
+        severity,
+        priority,
+        ...(attachments?.length ? { attachments } : {}),
+        ...(productUrl ? { productUrl } : {}),
+        ...(productSource ? { productSource } : {}),
+        status: "open",
+        createdAt: new Date().toISOString().slice(0, 10),
+      }
+
+      // 1. Save to Firestore
+      try {
+        await setDoc(doc(db, "tickets", newTicketId), newTicket)
+      } catch (err) {
+        console.warn("Error saving ticket to Firestore:", err)
+      }
+
+      // 2. Optimistic local state update
+      setTickets((prev) => [newTicket, ...prev.filter((t) => t.id !== newTicketId)])
+
+      // 3. Activity Log
+      await logActivity({
+        actionType: "TICKET_CREATED",
+        entityType: "ticket",
+        entityId: newTicketId,
+        entityName: deviceRequested,
+        details: {
+          summary: `${currentUser.name} submitted request for ${deviceRequested} (${severity} severity)`,
           reason,
-          severity,
           priority,
-          ...(attachments?.length ? { attachments } : {}),
-          ...(productUrl ? { productUrl } : {}),
-          ...(productSource ? { productSource } : {}),
-          status: "open",
-          createdAt: new Date().toISOString().slice(0, 10),
+          productSource,
         },
-        ...prev,
-      ])
+      })
+
+      // 4. Notification for Admins
+      await addNotification({
+        title: "New Ticket Submitted",
+        message: `${deviceRequested} requested by ${currentUser.name}`,
+        type: "ticket_created",
+        role: "admin",
+      })
     },
-    [currentUser]
+    [currentUser, logActivity, addNotification]
   )
 
-  const setTicketStatus = useCallback((ticketId: string, status: TicketStatus) => {
-    setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status } : t)))
-  }, [])
+  const setTicketStatus = useCallback(
+    async (ticketId: string, status: TicketStatus): Promise<void> => {
+      const ticket = tickets.find((t) => t.id === ticketId)
+      if (!ticket) return
+
+      // 1. Update Firestore
+      try {
+        await updateDoc(doc(db, "tickets", ticketId), { status })
+      } catch (err) {
+        console.warn("Error updating ticket status in Firestore:", err)
+      }
+
+      // 2. Optimistic local state update
+      setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status } : t)))
+
+      // 3. Activity Log
+      await logActivity({
+        actionType: "TICKET_STATUS_CHANGED",
+        entityType: "ticket",
+        entityId: ticketId,
+        entityName: ticket.deviceRequested,
+        details: {
+          previousStatus: ticket.status,
+          newStatus: status,
+          summary: `${currentUser?.name || "Admin"} marked ticket for ${ticket.deviceRequested} as ${status.toUpperCase()}`,
+        },
+      })
+
+      // 4. Notification to user
+      await addNotification({
+        title: status === "approved" ? "Request Approved" : "Request Updated",
+        message: `Your request for ${ticket.deviceRequested} was marked as ${status}.`,
+        type: status === "approved" ? "ticket_approved" : "ticket_status",
+        role: "user",
+        targetUserId: ticket.userId,
+      })
+    },
+    [currentUser, tickets, logActivity, addNotification]
+  )
+
+  // -------------------------------------------------------------
+  // Spending Management
+  // -------------------------------------------------------------
+  const updateSpending = useCallback(
+    async (year: string, monthlySpending: number[], annualBudget?: number): Promise<void> => {
+      const existing = spendingRecords.find((s) => s.year === year)
+      const updated: SpendingRecord = {
+        year,
+        monthlySpending,
+        annualBudget: annualBudget !== undefined ? annualBudget : (existing?.annualBudget ?? 84000),
+        updatedAt: new Date().toISOString(),
+      }
+
+      try {
+        await setDoc(doc(db, "spending", year), updated, { merge: true })
+      } catch (err) {
+        console.warn("Error saving spending to Firestore:", err)
+      }
+
+      setSpendingRecords((prev) => {
+        const idx = prev.findIndex((s) => s.year === year)
+        if (idx >= 0) {
+          const next = [...prev]
+          next[idx] = updated
+          return next
+        }
+        return [...prev, updated]
+      })
+    },
+    [spendingRecords]
+  )
 
   const value = useMemo<StoreValue>(
     () => ({
@@ -1078,6 +1305,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       users,
       devices,
       tickets,
+      spendingRecords,
       notifications,
       activityLogs,
       theme,
@@ -1097,6 +1325,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       assignmentEvents,
       addTicket,
       setTicketStatus,
+      updateSpending,
       logActivity,
       logAiSearch,
       addNotification,
@@ -1110,6 +1339,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       users,
       devices,
       tickets,
+      spendingRecords,
       notifications,
       activityLogs,
       theme,
@@ -1129,6 +1359,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       assignmentEvents,
       addTicket,
       setTicketStatus,
+      updateSpending,
       logActivity,
       logAiSearch,
       addNotification,
