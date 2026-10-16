@@ -21,6 +21,17 @@ import {
   ArrowRight,
   Shield,
 } from "lucide-react"
+import { AppleSelect, type AppleSelectOption } from "./apple-select"
+
+const roleOptions: AppleSelectOption<User["role"]>[] = [
+  { value: "user", label: "User", icon: <UserIcon className="size-4 text-muted-foreground" /> },
+  { value: "admin", label: "Admin", icon: <Shield className="size-4 text-primary" /> },
+]
+
+const userStatusOptions: AppleSelectOption<"active" | "inactive">[] = [
+  { value: "active", label: "Active", icon: <span className="size-2 rounded-full bg-emerald-500" /> },
+  { value: "inactive", label: "Inactive", icon: <span className="size-2 rounded-full bg-zinc-400" /> },
+]
 
 export function UserDetail({ user, onClose }: { user: User; onClose: () => void }) {
   const { devices, currentUser, assignDevice, unassignDevice, updateUser, activityLogs } = useStore()
@@ -242,28 +253,18 @@ export function UserDetail({ user, onClose }: { user: User; onClose: () => void 
                     />
                   </label>
                 ))}
-                <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-                  Role
-                  <select
-                    value={draft.role}
-                    onChange={(e) => setDraft({ ...draft, role: e.target.value as User["role"] })}
-                    className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-                  >
-                    <option value="user">User</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-                  Account status
-                  <select
-                    value={draft.status ?? "active"}
-                    onChange={(e) => setDraft({ ...draft, status: e.target.value as User["status"] })}
-                    className="rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
-                </label>
+                <AppleSelect<User["role"]>
+                  label="Role"
+                  value={draft.role}
+                  onChange={(val) => setDraft({ ...draft, role: val })}
+                  options={roleOptions}
+                />
+                <AppleSelect<"active" | "inactive">
+                  label="Account status"
+                  value={draft.status ?? "active"}
+                  onChange={(val) => setDraft({ ...draft, status: val })}
+                  options={userStatusOptions}
+                />
                 <div className="flex items-center sm:col-span-2 pt-2">
                   <button
                     type="submit"
