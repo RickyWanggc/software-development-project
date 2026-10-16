@@ -31,16 +31,7 @@ export function AppShell() {
   const [page, setPage] = useState<Page>(() =>
     currentUser?.role === "admin" ? "dashboard" : "inventory"
   )
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-
-  const handleToggleMenu = () => {
-    if (typeof window !== "undefined" && window.innerWidth < 768) {
-      setMobileMenuOpen((prev) => !prev)
-    } else {
-      setDesktopSidebarOpen((prev) => !prev)
-    }
-  }
+  const [menuOpen, setMenuOpen] = useState(false)
 
   // Keep role-specific pages inaccessible even if a stale navigation state remains.
   useEffect(() => {
@@ -68,10 +59,10 @@ export function AppShell() {
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
-            onClick={handleToggleMenu}
+            onClick={() => setMenuOpen((prev) => !prev)}
             className="flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95 cursor-pointer"
-            aria-label="Toggle navigation menu"
-            title={desktopSidebarOpen ? "Collapse menu" : "Expand menu"}
+            aria-label="Open menu"
+            title="Open menu"
           >
             <Menu className="size-5" />
           </button>
@@ -110,9 +101,8 @@ export function AppShell() {
         <Sidebar
           page={page}
           onNavigate={setPage}
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-          desktopOpen={desktopSidebarOpen}
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
         />
 
         <main className="flex-1 overflow-y-auto">

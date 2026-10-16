@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import { useStore } from "@/lib/store"
 import { initials } from "@/lib/device-ui"
 import {
@@ -50,15 +51,13 @@ const navItems: { id: Page; label: string; icon: typeof HardDrive; adminOnly?: b
 export function Sidebar({
   page,
   onNavigate,
-  mobileOpen,
-  onCloseMobile,
-  desktopOpen = true,
+  open,
+  onClose,
 }: {
   page: Page
   onNavigate: (p: Page) => void
-  mobileOpen?: boolean
-  onCloseMobile?: () => void
-  desktopOpen?: boolean
+  open: boolean
+  onClose: () => void
 }) {
   const { currentUser, tickets, notifications, theme, toggleTheme, logout } = useStore()
   const isAdmin = currentUser?.role === "admin"
@@ -72,9 +71,19 @@ export function Sidebar({
     return !n.read
   }).length
 
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && open) {
+        onClose()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [open, onClose])
+
   function handleNav(id: Page) {
     onNavigate(id)
-    onCloseMobile?.()
+    onClose()
   }
 
   const renderContent = (isMobileDrawer: boolean) => (
@@ -91,12 +100,12 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* Mobile Close Button */}
+        {/* Close Button */}
         {isMobileDrawer && (
           <button
             type="button"
-            onClick={onCloseMobile}
-            className="flex size-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:hidden"
+            onClick={onClose}
+            className="flex size-8 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer active:scale-95"
             aria-label="Close menu"
           >
             <X className="size-5" />
@@ -182,7 +191,7 @@ export function Sidebar({
         <button
           onClick={() => {
             logout()
-            onCloseMobile?.()
+            onClose()
           }}
           className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
         >
@@ -195,11 +204,9 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop Collapsible Sidebar (macOS style) */}
+      {/* Desktop Docked Sidebar (Always visible on desktop screens >= 1024px) */}
       <aside
-        className={`mac-glass shrink-0 flex-col border-r border-sidebar-border transition-all duration-200 ease-in-out hidden md:flex ${
-          desktopOpen ? "w-60 opacity-100" : "w-0 overflow-hidden border-r-0 opacity-0 pointer-events-none"
-        }`}
+        className="desktop-sidebar mac-glass shrink-0 flex-col border-r border-sidebar-border"
         aria-label="Desktop Navigation Sidebar"
       >
         <div className="flex w-60 h-full flex-col">
@@ -207,21 +214,21 @@ export function Sidebar({
         </div>
       </aside>
 
-      {/* Mobile Backdrop Overlay */}
-      {mobileOpen && (
+      {/* Universal Backdrop Overlay */}
+      {open && (
         <div
-          onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs transition-opacity md:hidden animate-in fade-in duration-200"
+          onClick={onClose}
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 cursor-pointer"
           aria-hidden="true"
         />
       )}
 
-      {/* Mobile Slide-over Drawer */}
+      {/* Universal Slide-over Drawer (Works on full screen desktop, tablet, and mobile) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] flex-col border-r border-sidebar-border mac-glass-strong shadow-2xl transition-transform duration-300 ease-out md:hidden ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-50 flex h-full w-72 sm:w-80 max-w-[85vw] flex-col border-r border-sidebar-border mac-glass-strong shadow-2xl transition-transform duration-300 ease-out ${
+          open ? "translate-x-0" : "-translate-x-full pointer-events-none"
         }`}
-        aria-label="Mobile Navigation"
+        aria-label="Navigation Drawer"
       >
         {renderContent(true)}
       </aside>
