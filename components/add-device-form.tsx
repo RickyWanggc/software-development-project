@@ -137,6 +137,7 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
             value={form.warrantyExpirationDate}
             onChange={(val) => update("warrantyExpirationDate", val)}
             placeholder="Select warranty expiration…"
+            align="right"
           />
 
           {/* Apple-Style Type Dropdown */}
@@ -153,6 +154,7 @@ export function AddDeviceForm({ onClose }: { onClose: () => void }) {
             value={form.status}
             onChange={(val) => update("status", val)}
             options={statusOptions}
+            align="right"
           />
 
           <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground sm:col-span-2">

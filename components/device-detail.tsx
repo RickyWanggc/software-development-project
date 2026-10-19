@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
-import { deviceIcons, deviceTypeLabels, statusMeta } from "@/lib/device-ui"
+import { deviceIcons, deviceTypeLabels, statusMeta, initials } from "@/lib/device-ui"
 import type { Device, DeviceStatus, DeviceType } from "@/lib/types"
 import {
   X,
@@ -88,6 +88,25 @@ export function DeviceDetail({
     })
   }, [])
 
+  const userOptions: AppleSelectOption<string>[] = useMemo(() => {
+    return [
+      {
+        value: "unassigned",
+        label: "Unassigned",
+        icon: <span className="size-2 rounded-full bg-zinc-400" />,
+      },
+      ...users.map((u) => ({
+        value: u.id,
+        label: `${u.name} (${u.department || u.role})`,
+        icon: (
+          <span className="flex size-4 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">
+            {initials(u.name)}
+          </span>
+        ),
+      })),
+    ]
+  }, [users])
+
 
   // Filter device-specific history directly from activityLogs
   const deviceHistory = useMemo(() => {
@@ -149,7 +168,7 @@ export function DeviceDetail({
       onMouseDown={onClose}
     >
       <div
-        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[94vh] sm:max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl sm:rounded-[1.4rem] border border-white/30"
+        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[94vh] sm:max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl sm:rounded-3xl border border-white/30"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -221,7 +240,7 @@ export function DeviceDetail({
 
         {/* Tab 1: Overview */}
         {activeTab === "overview" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 overflow-y-auto p-4 sm:p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-4 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
             {editing ? (
               <AppleSelect<DeviceStatus>
                 label="Status"
@@ -246,6 +265,7 @@ export function DeviceDetail({
                 value={draft.type}
                 onChange={(val) => setDraft({ ...draft, type: val })}
                 options={typeOptions}
+                align="right"
               />
             ) : (
               <Field label="Type">
@@ -294,6 +314,7 @@ export function DeviceDetail({
                   value={draft.warrantyExpirationDate || ""}
                   onChange={(val) => setDraft({ ...draft, warrantyExpirationDate: val })}
                   placeholder="Select warranty expiration…"
+                  align="right"
                 />
               ) : (
                 <Field label="Warranty Expiration">
@@ -305,16 +326,38 @@ export function DeviceDetail({
             )}
 
             {isAdmin && (
-              <Field label="Assigned To">
-                {assignee ? (
-                  <span className="inline-flex items-center gap-1.5 text-sm">
-                    <User2 className="size-3.5 text-muted-foreground" />
-                    {assignee.name}
-                  </span>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Unassigned</p>
-                )}
-              </Field>
+              editing ? (
+                <AppleSelect<string>
+                  label="Assigned To"
+                  value={draft.assignedTo || "unassigned"}
+                  onChange={(val) => {
+                    const newAssignedTo = val === "unassigned" ? null : val
+                    const newStatus = newAssignedTo
+                      ? "assigned"
+                      : draft.status === "assigned"
+                      ? "available"
+                      : draft.status
+                    setDraft({ ...draft, assignedTo: newAssignedTo, status: newStatus })
+                  }}
+                  options={userOptions}
+                />
+              ) : (
+                <Field label="Assigned To">
+                  {assignee ? (
+                    <div className="inline-flex items-center gap-2 rounded-2xl border border-border/80 bg-background px-3 py-2 text-sm font-medium shadow-xs">
+                      <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
+                        {initials(assignee.name)}
+                      </span>
+                      <span className="text-foreground">{assignee.name}</span>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-2xl border border-dashed border-border/80 bg-muted/40 px-3 py-2 text-sm font-medium text-muted-foreground">
+                      <span className="size-2 rounded-full bg-zinc-400" />
+                      <span>Unassigned</span>
+                    </div>
+                  )}
+                </Field>
+              )
             )}
 
             {isAdmin && (
