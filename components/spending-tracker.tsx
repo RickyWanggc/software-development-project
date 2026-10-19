@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import { BarChart3, CalendarDays, DollarSign, TrendingUp } from "lucide-react"
 import { useStore } from "@/lib/store"
+import { AppleSelect, type AppleSelectOption } from "./apple-select"
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -30,30 +31,33 @@ export function SpendingTracker() {
     return years.sort((a, b) => Number(b) - Number(a))
   }, [spendingRecords])
 
+  const yearOptions: AppleSelectOption<string>[] = useMemo(() => {
+    return availableYears.map((y) => ({
+      value: y,
+      label: y,
+      icon: <CalendarDays className="size-4 text-muted-foreground" />,
+    }))
+  }, [availableYears])
+
   if (currentUser?.role !== "admin") return null
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Annual Spending Tracker</h1>
           <p className="text-sm text-muted-foreground">Monitor equipment spending by year and month.</p>
         </div>
-        <label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
-          <CalendarDays className="size-4 text-muted-foreground" />
-          <span className="sr-only">Year</span>
-          <select
+        <div className="w-36 sm:w-40">
+          <AppleSelect<string>
             value={year}
-            onChange={(event) => setYear(event.target.value)}
-            className="bg-transparent font-medium outline-none cursor-pointer"
-          >
-            {availableYears.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={setYear}
+            options={yearOptions}
+            align="right"
+            className="w-full"
+            popoverClassName="absolute top-[calc(100%+6px)] z-50 w-full min-w-[160px] max-w-[calc(100vw-2rem)] right-0 rounded-3xl border border-white/20 bg-card/95 p-2 shadow-2xl backdrop-blur-2xl ring-1 ring-black/10 dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10 animate-in fade-in zoom-in-95 duration-150"
+          />
+        </div>
       </header>
 
       <div className="grid gap-3 sm:grid-cols-3">
