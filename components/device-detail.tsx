@@ -33,18 +33,6 @@ const types: DeviceType[] = [
   "network",
 ]
 
-function parseIsoDate(isoStr: string): Date {
-  const [y, m, d] = isoStr.split("-").map(Number)
-  if (!y || !m || !d) return new Date()
-  return new Date(y, m - 1, d)
-}
-
-function formatIsoDate(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, "0")
-  const d = String(date.getDate()).padStart(2, "0")
-  return `${y}-${m}-${d}`
-}
 
 export function DeviceDetail({
   device,
@@ -100,33 +88,6 @@ export function DeviceDetail({
     })
   }, [])
 
-  const purchaseDatePresets = useMemo(() => {
-    const now = new Date()
-    return [
-      { label: "Today", date: formatIsoDate(now) },
-      { label: "Yesterday", date: formatIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)) },
-      { label: "1 Month Ago", date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())) },
-      { label: "3 Months Ago", date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 3, now.getDate())) },
-      { label: "6 Months Ago", date: formatIsoDate(new Date(now.getFullYear(), now.getMonth() - 6, now.getDate())) },
-      { label: "1 Year Ago", date: formatIsoDate(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate())) },
-      { label: "2 Years Ago", date: formatIsoDate(new Date(now.getFullYear() - 2, now.getMonth(), now.getDate())) },
-      { label: "3 Years Ago", date: formatIsoDate(new Date(now.getFullYear() - 3, now.getMonth(), now.getDate())) },
-    ]
-  }, [])
-
-  const warrantyDatePresets = useMemo(() => {
-    const baseDate = draft.purchaseDate ? parseIsoDate(draft.purchaseDate) : new Date()
-    const baseLabel = draft.purchaseDate ? "from purchase" : "from today"
-
-    return [
-      { label: "+1 Year", sub: `1 yr ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 1, baseDate.getMonth(), baseDate.getDate())) },
-      { label: "+2 Years", sub: `2 yrs ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 2, baseDate.getMonth(), baseDate.getDate())) },
-      { label: "+3 Years (AppleCare+ / Pro)", sub: `3 yrs ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 3, baseDate.getMonth(), baseDate.getDate())) },
-      { label: "+4 Years", sub: `4 yrs ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 4, baseDate.getMonth(), baseDate.getDate())) },
-      { label: "+5 Years", sub: `5 yrs ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getFullYear() + 5, baseDate.getMonth(), baseDate.getDate())) },
-      { label: "90 Days", sub: `90 days ${baseLabel}`, date: formatIsoDate(new Date(baseDate.getTime() + 90 * 86400000)) },
-    ]
-  }, [draft.purchaseDate])
 
   // Filter device-specific history directly from activityLogs
   const deviceHistory = useMemo(() => {
@@ -315,7 +276,6 @@ export function DeviceDetail({
                   label="Purchase Date"
                   value={draft.purchaseDate}
                   onChange={(val) => setDraft({ ...draft, purchaseDate: val })}
-                  presets={purchaseDatePresets}
                   placeholder="Select purchase date…"
                 />
               ) : (
@@ -333,7 +293,6 @@ export function DeviceDetail({
                   label="Warranty Expiration"
                   value={draft.warrantyExpirationDate || ""}
                   onChange={(val) => setDraft({ ...draft, warrantyExpirationDate: val })}
-                  presets={warrantyDatePresets}
                   placeholder="Select warranty expiration…"
                 />
               ) : (
