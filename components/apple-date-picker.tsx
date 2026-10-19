@@ -3,18 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Calendar, ChevronLeft, ChevronRight } from "lucide-react"
 
-export interface DatePreset {
-  label: string
-  date: string // YYYY-MM-DD
-  sub?: string
-}
-
 interface AppleDatePickerProps {
   label: string
   required?: boolean
   value: string // YYYY-MM-DD
   onChange: (date: string) => void
-  presets?: DatePreset[]
   placeholder?: string
 }
 
@@ -68,7 +61,6 @@ export function AppleDatePicker({
   required,
   value,
   onChange,
-  presets = [],
   placeholder = "Select date…",
 }: AppleDatePickerProps) {
   const [open, setOpen] = useState(false)
@@ -167,16 +159,11 @@ export function AppleDatePicker({
 
   return (
     <div ref={containerRef} className="flex flex-col gap-1.5 sm:col-span-1">
-      {/* Top Label & Active Date Badge */}
+      {/* Top Label */}
       <div className="flex items-center justify-between">
         <label className="text-xs font-medium text-muted-foreground">
           {label} {required && <span className="text-destructive">*</span>}
         </label>
-        {value && (
-          <span className="text-[11px] font-semibold text-primary">
-            {formatDisplay(value)}
-          </span>
-        )}
       </div>
 
       {/* Input Box Trigger with Popover directly anchored to it */}
@@ -313,29 +300,6 @@ export function AppleDatePicker({
         </div>
       )}
       </div>
-
-      {/* Bubble Pills: Today, Yesterday, etc. (kept and rounded like bubbles) */}
-      {presets.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {presets.map((preset) => {
-            const isSelected = value === preset.date
-            return (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => onChange(preset.date)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95 ${
-                  isSelected
-                    ? "border-primary bg-primary/15 font-semibold text-primary ring-1 ring-primary/30 shadow-xs"
-                    : "border-border/60 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                {preset.label}
-              </button>
-            )
-          })}
-        </div>
-      )}
     </div>
   )
 }
