@@ -21,6 +21,7 @@ import {
   Sparkles,
   Info,
 } from "lucide-react"
+import { AppleSelect, type AppleSelectOption } from "./apple-select"
 
 export function ActivityCenterPage() {
   const {
@@ -277,38 +278,38 @@ export function ActivityCenterPage() {
           </div>
 
           {/* Action Type Filter */}
-          <div>
-            <select
+          <div className="w-full sm:w-56">
+            <AppleSelect<string>
               value={selectedActionFilter}
-              onChange={(e) => setSelectedActionFilter(e.target.value)}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-            >
-              <option value="all">All Action Types</option>
-              <option value="device">Device Actions (Created/Assigned/etc)</option>
-              <option value="user">User Actions (Created/Updated/etc)</option>
-              <option value="auth">Authentication (Login/Logout)</option>
-              <option value="ai">AI Searches</option>
-              <option value="DEVICE_CREATED">Device Created</option>
-              <option value="DEVICE_ASSIGNED">Device Assigned</option>
-              <option value="DEVICE_UNASSIGNED">Device Unassigned</option>
-              <option value="DEVICE_UPDATED">Device Updated</option>
-              <option value="DEVICE_STATUS_CHANGED">Status Changed</option>
-              <option value="DEVICE_DELETED">Device Deleted</option>
-            </select>
+              onChange={setSelectedActionFilter}
+              options={[
+                { value: "all", label: "All Action Types" },
+                { value: "device", label: "Device Actions" },
+                { value: "user", label: "User Actions" },
+                { value: "auth", label: "Auth (Login/Logout)" },
+                { value: "ai", label: "AI Searches" },
+                { value: "DEVICE_CREATED", label: "Device Created" },
+                { value: "DEVICE_ASSIGNED", label: "Device Assigned" },
+                { value: "DEVICE_UNASSIGNED", label: "Device Unassigned" },
+                { value: "DEVICE_UPDATED", label: "Device Updated" },
+                { value: "DEVICE_STATUS_CHANGED", label: "Status Changed" },
+                { value: "DEVICE_DELETED", label: "Device Deleted" },
+              ]}
+            />
           </div>
 
           {/* Date Range Filter */}
-          <div>
-            <select
+          <div className="w-full sm:w-44">
+            <AppleSelect<string>
               value={dateRangeFilter}
-              onChange={(e) => setDateRangeFilter(e.target.value as any)}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-            >
-              <option value="all">All Time</option>
-              <option value="today">Today</option>
-              <option value="week">Past 7 Days</option>
-              <option value="month">Past 30 Days</option>
-            </select>
+              onChange={(val) => setDateRangeFilter(val as any)}
+              options={[
+                { value: "all", label: "All Time" },
+                { value: "today", label: "Today" },
+                { value: "week", label: "Past 7 Days" },
+                { value: "month", label: "Past 30 Days" },
+              ]}
+            />
           </div>
         </div>
 
@@ -320,32 +321,34 @@ export function ActivityCenterPage() {
           </div>
 
           {/* User selector */}
-          <select
-            value={selectedUserFilter}
-            onChange={(e) => setSelectedUserFilter(e.target.value)}
-            className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:ring-2 focus:ring-primary/30"
-          >
-            <option value="all">All Users</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} ({u.role})
-              </option>
-            ))}
-          </select>
+          <div className="min-w-36">
+            <AppleSelect<string>
+              value={selectedUserFilter}
+              onChange={setSelectedUserFilter}
+              options={[
+                { value: "all", label: "All Users" },
+                ...users.map((u) => ({
+                  value: u.id,
+                  label: `${u.name} (${u.role})`,
+                })),
+              ]}
+            />
+          </div>
 
           {/* Device selector */}
-          <select
-            value={selectedDeviceFilter}
-            onChange={(e) => setSelectedDeviceFilter(e.target.value)}
-            className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:ring-2 focus:ring-primary/30"
-          >
-            <option value="all">All Devices</option>
-            {devices.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.serialNumber})
-              </option>
-            ))}
-          </select>
+          <div className="min-w-36">
+            <AppleSelect<string>
+              value={selectedDeviceFilter}
+              onChange={setSelectedDeviceFilter}
+              options={[
+                { value: "all", label: "All Devices" },
+                ...devices.map((d) => ({
+                  value: d.id,
+                  label: `${d.name} (${d.serialNumber})`,
+                })),
+              ]}
+            />
+          </div>
 
           {(selectedUserFilter !== "all" ||
             selectedDeviceFilter !== "all" ||

@@ -18,6 +18,7 @@ import { NotificationsPage } from "./notifications-page"
 import { DeviceDetail } from "./device-detail"
 import { UserDetail } from "./user-detail"
 import { TicketChatModal } from "./ticket-chat-modal"
+import { OfficeFormatPage } from "./office-format-page"
 import { Boxes, Menu } from "lucide-react"
 
 export function AppShell() {
@@ -86,6 +87,8 @@ export function AppShell() {
                 ? "Activity Center"
                 : page === "ai-usage"
                 ? "AI Usage"
+                : page === "office-format"
+                ? "Office Format"
                 : page === "product-finder"
                 ? "AI Product Finder"
                 : page === "request-device"
@@ -118,6 +121,7 @@ export function AppShell() {
               <AdminDashboard onNavigate={setPage} />
             )}
             {page === "inventory" && <InventoryPage />}
+            {page === "office-format" && <OfficeFormatPage />}
             {page === "activity-center" && currentUser?.role === "admin" && <ActivityCenterPage />}
             {page === "ai-usage" && currentUser?.role === "admin" && <AiUsagePage />}
             {page === "notifications" && <NotificationsPage />}

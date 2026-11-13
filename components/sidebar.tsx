@@ -18,12 +18,14 @@ import {
   Moon,
   Sun,
   LogOut,
+  Map,
   X,
 } from "lucide-react"
 
 export type Page =
   | "dashboard"
   | "inventory"
+  | "office-format"
   | "activity-center"
   | "ai-usage"
   | "notifications"
@@ -37,6 +39,7 @@ export type Page =
 const navItems: { id: Page; label: string; icon: typeof HardDrive; adminOnly?: boolean; userOnly?: boolean }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, adminOnly: true },
   { id: "inventory", label: "Inventory", icon: HardDrive },
+  { id: "office-format", label: "Office Format", icon: Map },
   { id: "activity-center", label: "Activity Center", icon: Activity, adminOnly: true },
   { id: "ai-usage", label: "AI Usage", icon: Sparkles, adminOnly: true },
   { id: "notifications", label: "Notifications", icon: Bell },

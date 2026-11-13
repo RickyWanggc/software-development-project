@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
-import { initialActivityLogs, initialDevices, initialSpending, initialTickets, initialUsers } from "./data"
+import { initialActivityLogs, initialDevices, initialRooms, initialSpending, initialTickets, initialUsers } from "./data"
 import type {
   ActivityActionType,
   ActivityLog,
@@ -18,6 +18,7 @@ import type {
   Device,
   DeviceStatus,
   Notification,
+  OfficeRoom,
   Role,
   SpendingRecord,
   Ticket,
@@ -53,6 +54,7 @@ interface StoreValue {
   currentUser: User | null
   users: User[]
   devices: Device[]
+  rooms: OfficeRoom[]
   tickets: Ticket[]
   spendingRecords: SpendingRecord[]
   notifications: Notification[]
@@ -72,6 +74,10 @@ interface StoreValue {
   assignDevice: (deviceId: string, userId: string) => Promise<void>
   unassignDevice: (deviceId: string) => Promise<void>
   assignmentEvents: AssignmentEvent[]
+  assignDeviceToRoom: (deviceId: string, roomId: string | null) => Promise<void>
+  createRoom: (room: Omit<OfficeRoom, "id">) => Promise<boolean>
+  updateRoom: (room: OfficeRoom) => Promise<boolean>
+  deleteRoom: (roomId: string) => Promise<boolean>
   addTicket: (
     deviceId: string,
     deviceRequested: string,
@@ -116,6 +122,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [users, setUsers] = useState<User[]>(initialUsers)
   const [devices, setDevices] = useState<Device[]>(initialDevices)
+  const [rooms, setRooms] = useState<OfficeRoom[]>(initialRooms)
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
   const [spendingRecords, setSpendingRecords] = useState<SpendingRecord[]>(initialSpending)
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(initialActivityLogs)
@@ -730,6 +737,36 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // -------------------------------------------------------------
+  // Real-time Firestore Sync: rooms collection (Office Format)
+  // -------------------------------------------------------------
+  useEffect(() => {
+    const unsubRooms = onSnapshot(
+      collection(db, "office_rooms"),
+      async (snapshot) => {
+        if (!snapshot.empty) {
+          const firestoreRooms: OfficeRoom[] = snapshot.docs.map((d) => ({
+            ...(d.data() as OfficeRoom),
+            id: d.id,
+          }))
+          setRooms(firestoreRooms)
+        } else {
+          try {
+            for (const r of initialRooms) {
+              await setDoc(doc(db, "office_rooms", r.id), r)
+            }
+          } catch (e) {
+            console.warn("Could not seed initial office rooms:", e)
+          }
+        }
+      },
+      (error) => {
+        console.warn("Firestore office_rooms listener note:", error)
+      }
+    )
+    return () => unsubRooms()
+  }, [])
+
+  // -------------------------------------------------------------
   // Real-time Firestore Sync: spending collection
   // -------------------------------------------------------------
   useEffect(() => {
@@ -1324,6 +1361,110 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   // -------------------------------------------------------------
+  // Office Format / Room Assignment
+  // -------------------------------------------------------------
+  const assignDeviceToRoom = useCallback(
+    async (deviceId: string, roomId: string | null): Promise<void> => {
+      const device = devices.find((d) => d.id === deviceId)
+      if (!device || currentUser?.role !== "admin") return
+
+      const targetRoom = roomId ? rooms.find((r) => r.id === roomId) : null
+      const updatedDevice: Device = {
+        ...device,
+        roomId: roomId || undefined,
+        location: targetRoom ? `${targetRoom.name} (${targetRoom.code})` : "Unassigned Area",
+      }
+
+      // 1. Update Firestore
+      try {
+        await setDoc(doc(db, "devices", deviceId), updatedDevice, { merge: true })
+      } catch (err) {
+        console.warn("Error updating device room in Firestore:", err)
+      }
+
+      // 2. Optimistic local update
+      setDevices((prev) => prev.map((d) => (d.id === deviceId ? updatedDevice : d)))
+
+      // 3. Activity Log
+      await logActivity({
+        actionType: "DEVICE_UPDATED",
+        entityType: "device",
+        entityId: device.id,
+        entityName: device.name,
+        details: {
+          action: "ROOM_MAPPED",
+          room: targetRoom?.name || "Unassigned",
+          summary: `${currentUser.name} relocated ${device.name} to ${targetRoom ? targetRoom.name : "Unassigned Zone"}`,
+        },
+      })
+    },
+    [currentUser, devices, rooms, logActivity]
+  )
+
+  const createRoom = useCallback(
+    async (room: Omit<OfficeRoom, "id">): Promise<boolean> => {
+      if (currentUser?.role !== "admin") return false
+      const newId = `room-${Date.now()}`
+      const newRoom: OfficeRoom = { ...room, id: newId }
+
+      try {
+        await setDoc(doc(db, "office_rooms", newId), newRoom)
+      } catch (err) {
+        console.warn("Error creating room in Firestore:", err)
+      }
+
+      setRooms((prev) => [...prev, newRoom])
+      await logActivity({
+        actionType: "DEVICE_CREATED",
+        entityType: "system",
+        entityId: newId,
+        entityName: newRoom.name,
+        details: {
+          summary: `${currentUser.name} created office room ${newRoom.name} (${newRoom.code})`,
+        },
+      })
+      return true
+    },
+    [currentUser, logActivity]
+  )
+
+  const updateRoom = useCallback(
+    async (room: OfficeRoom): Promise<boolean> => {
+      if (currentUser?.role !== "admin") return false
+
+      try {
+        await setDoc(doc(db, "office_rooms", room.id), room, { merge: true })
+      } catch (err) {
+        console.warn("Error updating room in Firestore:", err)
+      }
+
+      setRooms((prev) => prev.map((r) => (r.id === room.id ? room : r)))
+      return true
+    },
+    [currentUser]
+  )
+
+  const deleteRoom = useCallback(
+    async (roomId: string): Promise<boolean> => {
+      if (currentUser?.role !== "admin") return false
+
+      try {
+        await deleteDoc(doc(db, "office_rooms", roomId))
+      } catch (err) {
+        console.warn("Error deleting room in Firestore:", err)
+      }
+
+      setRooms((prev) => prev.filter((r) => r.id !== roomId))
+      // Unlink devices in this room
+      setDevices((prev) =>
+        prev.map((d) => (d.roomId === roomId ? { ...d, roomId: undefined, location: "Unassigned" } : d))
+      )
+      return true
+    },
+    [currentUser]
+  )
+
+  // -------------------------------------------------------------
   // Tickets
   // -------------------------------------------------------------
   const addTicket = useCallback(
@@ -1525,6 +1666,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       currentUser,
       users,
       devices,
+      rooms,
       tickets,
       spendingRecords,
       notifications,
@@ -1544,6 +1686,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       assignDevice,
       unassignDevice,
       assignmentEvents,
+      assignDeviceToRoom,
+      createRoom,
+      updateRoom,
+      deleteRoom,
       addTicket,
       setTicketStatus,
       replyToTicket,
@@ -1562,6 +1708,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       currentUser,
       users,
       devices,
+      rooms,
       tickets,
       spendingRecords,
       notifications,
@@ -1581,6 +1728,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       assignDevice,
       unassignDevice,
       assignmentEvents,
+      assignDeviceToRoom,
+      createRoom,
+      updateRoom,
+      deleteRoom,
       addTicket,
       setTicketStatus,
       replyToTicket,

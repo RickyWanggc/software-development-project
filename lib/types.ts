@@ -32,7 +32,33 @@ export interface Device {
   purchaseDate: string
   warrantyExpirationDate?: string
   location?: string
+  roomId?: string // Maps to Office Format room / zone
   notes: string
+}
+
+export type RoomType =
+  | "conference"
+  | "office"
+  | "server-room"
+  | "hot-desk"
+  | "breakout"
+  | "reception"
+  | "storage"
+
+export interface OfficeRoom {
+  id: string
+  name: string
+  code: string // e.g. "CONF-A", "SRV-01", "DESK-12"
+  type: RoomType
+  floor?: string
+  capacity?: number
+  color?: string // Apple aesthetic accent tint
+  description?: string
+  adminOnly?: boolean
+  x?: number // grid col start (1-12)
+  y?: number // grid row start (1-8)
+  w?: number // grid col span (1-6)
+  h?: number // grid row span (1-4)
 }
 
 export interface AssignmentEvent {

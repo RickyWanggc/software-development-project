@@ -14,6 +14,7 @@ import {
   Clock,
   ExternalLink,
 } from "lucide-react"
+import { AppleSelect } from "./apple-select"
 
 export function AiUsagePage() {
   const { activityLogs, setSelectedUserForModal, users } = useStore()
@@ -165,17 +166,17 @@ export function AiUsagePage() {
           </div>
 
           {/* Date range filter */}
-          <div>
-            <select
+          <div className="w-full sm:w-44">
+            <AppleSelect<string>
               value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value as any)}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
-            >
-              <option value="all">All Dates</option>
-              <option value="today">Today</option>
-              <option value="week">Past 7 Days</option>
-              <option value="month">Past 30 Days</option>
-            </select>
+              onChange={(val) => setDateFilter(val as any)}
+              options={[
+                { value: "all", label: "All Dates" },
+                { value: "today", label: "Today" },
+                { value: "week", label: "Past 7 Days" },
+                { value: "month", label: "Past 30 Days" },
+              ]}
+            />
           </div>
         </div>
 
@@ -185,18 +186,19 @@ export function AiUsagePage() {
             <span>Filter User:</span>
           </div>
 
-          <select
-            value={selectedUserFilter}
-            onChange={(e) => setSelectedUserFilter(e.target.value)}
-            className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:ring-2 focus:ring-primary/30"
-          >
-            <option value="all">All Users</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </select>
+          <div className="min-w-36">
+            <AppleSelect<string>
+              value={selectedUserFilter}
+              onChange={setSelectedUserFilter}
+              options={[
+                { value: "all", label: "All Users" },
+                ...users.map((u) => ({
+                  value: u.id,
+                  label: u.name,
+                })),
+              ]}
+            />
+          </div>
 
           {(searchQuery || selectedUserFilter !== "all" || dateFilter !== "all") && (
             <button
