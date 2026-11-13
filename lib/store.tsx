@@ -1587,11 +1587,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       const updatedMessages = [...(ticket.messages || []), newMessage]
 
-      // 1. Update Firestore
+      // 1. Update Firestore (use setDoc with merge so it creates or updates seamlessly)
       try {
-        await updateDoc(doc(db, "tickets", ticketId), {
-          messages: updatedMessages,
-        })
+        await setDoc(
+          doc(db, "tickets", ticketId),
+          {
+            ...ticket,
+            messages: updatedMessages,
+          },
+          { merge: true }
+        )
       } catch (err) {
         console.warn("Error saving ticket reply in Firestore:", err)
       }
