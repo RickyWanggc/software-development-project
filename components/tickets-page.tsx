@@ -3,9 +3,10 @@
 import { useState } from "react"
 import { useStore } from "@/lib/store"
 import { initials } from "@/lib/device-ui"
-import type { TicketStatus } from "@/lib/types"
+import type { Ticket, TicketStatus } from "@/lib/types"
 import { SearchBar } from "./search-bar"
-import { Check, X, Clock } from "lucide-react"
+import { Check, X, Clock, MessageSquare } from "lucide-react"
+import { TicketChatModal } from "./ticket-chat-modal"
 
 const tabs: { id: TicketStatus | "all"; label: string }[] = [
   { id: "all", label: "All" },
@@ -24,6 +25,12 @@ export function TicketsPage() {
   const { tickets, users, setTicketStatus } = useStore()
   const [query, setQuery] = useState("")
   const [tab, setTab] = useState<TicketStatus | "all">("all")
+  const [activeChatTicket, setActiveChatTicket] = useState<Ticket | null>(null)
+
+  // Keep activeChatTicket synced with tickets state in store
+  const currentChatTicket = activeChatTicket
+    ? tickets.find((t) => t.id === activeChatTicket.id) || activeChatTicket
+    : null
 
   const filtered = tickets.filter((t) => {
     if (tab !== "all" && t.status !== tab) return false
@@ -69,6 +76,8 @@ export function TicketsPage() {
       <div className="flex flex-col gap-3">
         {filtered.map((ticket) => {
           const requester = users.find((u) => u.id === ticket.userId)
+          const replyCount = ticket.messages?.length || 0
+
           return (
             <div
               key={ticket.id}
@@ -92,35 +101,60 @@ export function TicketsPage() {
                   <p className="mt-1.5 text-[11px] text-muted-foreground/70">
                     {requester?.name} · {requester?.department} · {ticket.createdAt}
                   </p>
-                  {ticket.productUrl && <a href={ticket.productUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs font-medium text-primary hover:underline">View attached purchase link</a>}
+                  {ticket.productUrl && (
+                    <a
+                      href={ticket.productUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex text-xs font-medium text-primary hover:underline"
+                    >
+                      View attached purchase link
+                    </a>
+                  )}
                 </div>
               </div>
 
-              {ticket.status === "open" ? (
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    onClick={() => setTicketStatus(ticket.id, "approved")}
-                    className="flex items-center gap-1.5 rounded-xl bg-emerald-500/12 px-3.5 py-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
-                  >
-                    <Check className="size-4" />
-                    Approve
-                  </button>
-                  <button
-                    onClick={() => setTicketStatus(ticket.id, "denied")}
-                    className="flex items-center gap-1.5 rounded-xl bg-destructive/10 px-3.5 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20"
-                  >
-                    <X className="size-4" />
-                    Deny
-                  </button>
-                </div>
-              ) : (
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                {/* Reply / Chat Button */}
                 <button
-                  onClick={() => setTicketStatus(ticket.id, "open")}
-                  className="shrink-0 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
+                  onClick={() => setActiveChatTicket(ticket)}
+                  className="flex items-center gap-1.5 rounded-xl border border-border/80 bg-background/80 px-3.5 py-2 text-sm font-medium text-foreground transition-all hover:bg-secondary/70 active:scale-95 shadow-xs"
                 >
-                  Reopen
+                  <MessageSquare className="size-4 text-primary" />
+                  Reply
+                  {replyCount > 0 && (
+                    <span className="flex size-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary">
+                      {replyCount}
+                    </span>
+                  )}
                 </button>
-              )}
+
+                {ticket.status === "open" ? (
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setTicketStatus(ticket.id, "approved")}
+                      className="flex items-center gap-1.5 rounded-xl bg-emerald-500/12 px-3.5 py-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-emerald-500/20 active:scale-95 dark:text-emerald-400"
+                    >
+                      <Check className="size-4" />
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => setTicketStatus(ticket.id, "denied")}
+                      className="flex items-center gap-1.5 rounded-xl bg-destructive/10 px-3.5 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/20 active:scale-95"
+                    >
+                      <X className="size-4" />
+                      Deny
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setTicketStatus(ticket.id, "open")}
+                    className="rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted active:scale-95"
+                  >
+                    Reopen
+                  </button>
+                )}
+              </div>
             </div>
           )
         })}
@@ -131,6 +165,13 @@ export function TicketsPage() {
           </div>
         )}
       </div>
+
+      {currentChatTicket && (
+        <TicketChatModal
+          ticket={currentChatTicket}
+          onClose={() => setActiveChatTicket(null)}
+        />
+      )}
     </div>
   )
 }

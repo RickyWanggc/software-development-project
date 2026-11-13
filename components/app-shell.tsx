@@ -17,15 +17,19 @@ import { AiUsagePage } from "./ai-usage-page"
 import { NotificationsPage } from "./notifications-page"
 import { DeviceDetail } from "./device-detail"
 import { UserDetail } from "./user-detail"
+import { TicketChatModal } from "./ticket-chat-modal"
 import { Boxes, Menu } from "lucide-react"
 
 export function AppShell() {
   const {
     currentUser,
+    tickets,
     selectedDeviceForModal,
     setSelectedDeviceForModal,
     selectedUserForModal,
     setSelectedUserForModal,
+    selectedTicketForChat,
+    setSelectedTicketForChat,
   } = useStore()
 
   const [page, setPage] = useState<Page>(() =>
@@ -138,6 +142,15 @@ export function AppShell() {
         <UserDetail
           user={selectedUserForModal}
           onClose={() => setSelectedUserForModal(null)}
+        />
+      )}
+      {selectedTicketForChat && (
+        <TicketChatModal
+          ticket={
+            tickets.find((t) => t.id === selectedTicketForChat.id) ||
+            selectedTicketForChat
+          }
+          onClose={() => setSelectedTicketForChat(null)}
         />
       )}
     </div>

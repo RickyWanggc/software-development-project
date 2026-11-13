@@ -187,6 +187,44 @@
     opacity: 1;
   }
 }
+@keyframes mac-spring-down {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+    filter: blur(4px);
+  }
+  60% {
+    transform: translateY(2px) scale(1.01);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes apple-bounce {
+  0%, 100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(0.88);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+}
+
+.animate-mac-spring-down {
+  animation: mac-spring-down 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.15) forwards;
+  transform-origin: top right;
+}
+
+.animate-apple-bounce {
+  animation: apple-bounce 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.2);
+}
+
 .animate-mac-scale-in {
   animation: mac-scale-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }

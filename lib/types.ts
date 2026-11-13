@@ -5,7 +5,14 @@ export type DeviceStatus = "available" | "assigned" | "maintenance" | "retired"
 export type DeviceType =
   | "laptop"
   | "desktop"
+  | "minipc"
   | "monitor"
+  | "tv"
+  | "mouse"
+  | "keyboard"
+  | "accessory"
+  | "docking-station"
+  | "charger"
   | "phone"
   | "tablet"
   | "peripheral"
@@ -39,6 +46,20 @@ export interface AssignmentEvent {
   createdAt: string
 }
 
+export interface AssignedDeviceInfo {
+  id: string
+  name: string
+  type: DeviceType
+  serialNumber: string
+  assetTag?: string
+  model: string
+  status: DeviceStatus
+  purchaseDate?: string
+  warrantyExpirationDate?: string
+  location?: string
+  assignedAt?: string
+}
+
 export interface User {
   id: string
   name: string
@@ -50,6 +71,9 @@ export interface User {
   department: string
   title: string
   location: string
+  assignedDevices?: AssignedDeviceInfo[]
+  assignedDeviceIds?: string[]
+  deviceCount?: number
 }
 
 export type TicketStatus = "open" | "approved" | "denied"
@@ -65,6 +89,15 @@ export interface TicketAttachment {
   dataUrl: string
 }
 
+export interface TicketMessage {
+  id: string
+  senderId: string
+  senderName: string
+  senderRole: Role
+  content: string
+  createdAt: string
+}
+
 export interface Ticket {
   id: string
   userId: string
@@ -78,12 +111,14 @@ export interface Ticket {
   productSource?: "ai-finder" | "inventory"
   status: TicketStatus
   createdAt: string
+  messages?: TicketMessage[]
 }
 
 export interface Notification {
   id: string
   role?: Role | "all"
   targetUserId?: string
+  ticketId?: string
   title: string
   message: string
   type?: string

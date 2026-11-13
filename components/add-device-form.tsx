@@ -7,7 +7,23 @@ import { AppleDatePicker } from "./apple-date-picker"
 import { AppleSelect, type AppleSelectOption } from "./apple-select"
 import { deviceIcons, deviceTypeLabels, statusMeta } from "@/lib/device-ui"
 
-const types: DeviceType[] = ["laptop", "desktop", "monitor", "phone", "tablet", "peripheral", "server", "network"]
+const types: DeviceType[] = [
+  "laptop",
+  "desktop",
+  "minipc",
+  "monitor",
+  "tv",
+  "mouse",
+  "keyboard",
+  "docking-station",
+  "charger",
+  "accessory",
+  "phone",
+  "tablet",
+  "peripheral",
+  "server",
+  "network",
+]
 const statuses: DeviceStatus[] = ["available", "assigned", "maintenance", "retired"]
 
 export function AddDeviceForm({ onClose }: { onClose: () => void }) {

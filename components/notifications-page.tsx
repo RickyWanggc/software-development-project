@@ -13,14 +13,17 @@ import {
   CheckCircle2,
   Clock,
   Info,
+  MessageSquare,
 } from "lucide-react"
 
 export function NotificationsPage() {
   const {
     notifications,
+    tickets,
     currentUser,
     markNotificationRead,
     markAllNotificationsRead,
+    setSelectedTicketForChat,
   } = useStore()
 
   const [filterType, setFilterType] = useState<"all" | "unread" | "device" | "user">("all")
@@ -52,6 +55,7 @@ export function NotificationsPage() {
   }, [notifications, currentUser])
 
   function getNotifIcon(type?: string) {
+    if (type === "ticket_reply") return <MessageSquare className="size-4 text-primary" />
     if (type === "device_assigned") return <Laptop className="size-4 text-indigo-600" />
     if (type === "device_available") return <CheckCircle2 className="size-4 text-emerald-600" />
     if (type === "device_created") return <HardDrive className="size-4 text-blue-600" />
@@ -114,30 +118,49 @@ export function NotificationsPage() {
 
       {/* Notifications List */}
       <section className="mac-shadow flex flex-col divide-y divide-border/60 overflow-hidden rounded-3xl border border-border/70 bg-card">
-        {visibleNotifications.map((notif) => (
-          <div
-            key={notif.id}
-            onClick={() => markNotificationRead(notif.id)}
-            className={`flex cursor-pointer items-start gap-3.5 p-4 transition-colors hover:bg-muted/30 ${
-              notif.read ? "opacity-75" : "bg-primary/[0.03]"
-            }`}
-          >
-            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-secondary/80">
-              {getNotifIcon(notif.type)}
-            </div>
+        {visibleNotifications.map((notif) => {
+          const hasTicketLink = Boolean(notif.ticketId)
+          const handleNotificationClick = () => {
+            markNotificationRead(notif.id)
+            if (notif.ticketId) {
+              const targetTicket = tickets.find((t) => t.id === notif.ticketId)
+              if (targetTicket) {
+                setSelectedTicketForChat(targetTicket)
+              }
+            }
+          }
 
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className={`size-1.5 rounded-full ${notif.read ? "bg-transparent" : "bg-primary"}`} />
-                <h3 className="text-sm font-semibold text-foreground">{notif.title}</h3>
-                <span className="ml-auto text-xs text-muted-foreground font-mono">
-                  {notif.createdAt}
-                </span>
+          return (
+            <div
+              key={notif.id}
+              onClick={handleNotificationClick}
+              className={`flex cursor-pointer items-start gap-3.5 p-4 transition-colors hover:bg-muted/30 ${
+                notif.read ? "opacity-75" : "bg-primary/[0.03]"
+              }`}
+            >
+              <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-secondary/80">
+                {getNotifIcon(notif.type)}
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{notif.message}</p>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className={`size-1.5 rounded-full ${notif.read ? "bg-transparent" : "bg-primary"}`} />
+                  <h3 className="text-sm font-semibold text-foreground">{notif.title}</h3>
+                  <span className="ml-auto text-xs text-muted-foreground font-mono">
+                    {notif.createdAt}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{notif.message}</p>
+                {hasTicketLink && (
+                  <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+                    <MessageSquare className="size-3.5" />
+                    Open conversation
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
 
         {visibleNotifications.length === 0 && (
           <div className="py-16 text-center text-sm text-muted-foreground">

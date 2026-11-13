@@ -4,9 +4,15 @@ import {
   Smartphone,
   Tablet,
   Mouse,
+  Keyboard,
   Server,
   Network,
   HardDrive,
+  Tv,
+  Cpu,
+  Zap,
+  Cable,
+  Package,
   type LucideIcon,
 } from "lucide-react"
 import type { DeviceStatus, DeviceType } from "./types"
@@ -14,7 +20,14 @@ import type { DeviceStatus, DeviceType } from "./types"
 export const deviceIcons: Record<DeviceType, LucideIcon> = {
   laptop: Laptop,
   desktop: HardDrive,
+  minipc: Cpu,
   monitor: Monitor,
+  tv: Tv,
+  mouse: Mouse,
+  keyboard: Keyboard,
+  accessory: Package,
+  "docking-station": Cable,
+  charger: Zap,
   phone: Smartphone,
   tablet: Tablet,
   peripheral: Mouse,
@@ -51,13 +64,26 @@ export const statusMeta: Record<
 export const deviceTypeLabels: Record<DeviceType, string> = {
   laptop: "Laptop",
   desktop: "Desktop",
+  minipc: "Mini PC",
   monitor: "Monitor",
+  tv: "TV / Display",
+  mouse: "Mouse",
+  keyboard: "Keyboard",
+  accessory: "Accessory",
+  "docking-station": "Docking Station",
+  charger: "Charger",
   phone: "Phone",
   tablet: "Tablet",
   peripheral: "Peripheral",
-  server: "Server",
-  network: "Network",
+  server: "Server (Admin Only)",
+  network: "Network / Router / Switch (Admin Only)",
 }
+
+/**
+ * Restricted device types containing sensitive/private infrastructure info (e.g. servers, routers, switches)
+ * These should ONLY be visible to and manageable by administrators.
+ */
+export const adminOnlyDeviceTypes: DeviceType[] = ["server", "network"]
 
 export function initials(name: string) {
   return name

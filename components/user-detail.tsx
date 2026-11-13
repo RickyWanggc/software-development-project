@@ -307,6 +307,34 @@ export function UserDetail({ user, onClose }: { user: User; onClose: () => void 
                 </div>
               </div>
             </div>
+
+            {assigned.length > 0 && (
+              <div className="rounded-2xl border border-border/70 bg-card p-4">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Assigned Devices (Firestore Synced)
+                  </h3>
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                    {assigned.length} tracked
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  {assigned.map((d) => (
+                    <div
+                      key={d.id}
+                      className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Laptop className="size-3.5 shrink-0 text-primary" />
+                        <span className="font-medium truncate">{d.name}</span>
+                        <span className="text-muted-foreground truncate">({d.model})</span>
+                      </div>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{d.serialNumber}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

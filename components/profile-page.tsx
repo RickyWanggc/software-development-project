@@ -4,7 +4,9 @@ import { useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
 import type { User } from "@/lib/types"
 import { deviceIcons, initials, statusMeta } from "@/lib/device-ui"
-import { Mail, Building2, MapPin, Briefcase, ShieldCheck, Pencil, Save, X } from "lucide-react"
+import { Mail, Building2, MapPin, Briefcase, ShieldCheck, Pencil, Save, X, MessageSquare } from "lucide-react"
+import { TicketChatModal } from "./ticket-chat-modal"
+import type { Ticket } from "@/lib/types"
 
 const ticketStatusChip: Record<string, string> = {
   open: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
@@ -16,6 +18,7 @@ export function ProfilePage() {
   const { currentUser, devices, tickets, updateUser } = useStore()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<User | null>(null)
+  const [activeChatTicket, setActiveChatTicket] = useState<Ticket | null>(null)
   if (!currentUser) return null
   const isAdmin = currentUser.role === "admin"
 
@@ -120,25 +123,43 @@ export function ProfilePage() {
             <h3 className="mb-3 text-sm font-semibold">My Requests</h3>
             <div className="flex flex-col gap-2.5">
               {myTickets.length > 0 ? (
-                myTickets.map((t) => (
-                  <div
-                    key={t.id}
-                    className="mac-shadow rounded-2xl border border-border/70 bg-card p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="font-medium">{t.deviceRequested}</p>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${ticketStatusChip[t.status]}`}
+                myTickets.map((t) => {
+                  const replyCount = t.messages?.length || 0
+                  return (
+                    <div
+                      key={t.id}
+                      className="mac-shadow flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium">{t.deviceRequested}</p>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${ticketStatusChip[t.status]}`}
+                          >
+                            {t.status}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm text-muted-foreground">{t.reason}</p>
+                        <p className="mt-2 text-[11px] text-muted-foreground/70">
+                          Submitted {t.createdAt}
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() => setActiveChatTicket(t)}
+                        className="flex items-center gap-1.5 self-start sm:self-center rounded-xl border border-border/80 bg-background/80 px-3 py-1.5 text-xs font-medium text-foreground transition-all hover:bg-secondary/70 active:scale-95 shadow-2xs"
                       >
-                        {t.status}
-                      </span>
+                        <MessageSquare className="size-3.5 text-primary" />
+                        Chat / Messages
+                        {replyCount > 0 && (
+                          <span className="flex size-4 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">
+                            {replyCount}
+                          </span>
+                        )}
+                      </button>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{t.reason}</p>
-                    <p className="mt-2 text-[11px] text-muted-foreground/70">
-                      Submitted {t.createdAt}
-                    </p>
-                  </div>
-                ))
+                  )
+                })
               ) : (
                 <p className="rounded-2xl border border-dashed border-border py-10 text-center text-sm text-muted-foreground">
                   You haven&apos;t submitted any requests.
@@ -157,6 +178,13 @@ export function ProfilePage() {
             </div>
           </section>
         </div>
+      )}
+
+      {activeChatTicket && (
+        <TicketChatModal
+          ticket={tickets.find((t) => t.id === activeChatTicket.id) || activeChatTicket}
+          onClose={() => setActiveChatTicket(null)}
+        />
       )}
     </div>
   )
