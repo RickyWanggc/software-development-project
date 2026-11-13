@@ -77,18 +77,31 @@ export function SpendingTracker() {
           </span>
         </div>
 
-        <div className="overflow-x-auto pb-2">
+        <div className="overflow-x-auto pb-2 pt-8">
           <div className="grid h-64 min-w-[460px] grid-cols-12 items-end gap-2 sm:min-w-0 sm:gap-4">
             {months.map((monthName, index) => {
               const value = values[index] ?? 0
+              const barHeightPct = Math.max((value / max) * 78, value ? 6 : 0)
+
               return (
-                <div key={monthName} className="flex h-full flex-col items-center justify-end gap-2">
+                <div key={monthName} className="group relative flex h-full flex-col items-center justify-end gap-2">
+                  {/* Column container */}
                   <div
-                    className="w-full rounded-t-lg bg-primary/80 transition-all hover:bg-primary"
-                    style={{ height: `${Math.max((value / max) * 88, value ? 5 : 0)}%` }}
-                    title={`${monthName}: $${value.toLocaleString()}`}
-                  />
-                  <span className="text-[10px] text-muted-foreground">{monthName}</span>
+                    className="relative flex w-full flex-col items-center justify-start rounded-t-lg bg-primary/80 transition-all duration-200 group-hover:bg-primary group-hover:brightness-105"
+                    style={{ height: `${barHeightPct}%` }}
+                  >
+                    {/* Apple-style floating value badge positioned directly on the top cap of the bar */}
+                    <div className="pointer-events-none absolute -top-8 z-30 flex items-center justify-center opacity-0 transition-all duration-200 ease-out group-hover:-translate-y-0.5 group-hover:opacity-100">
+                      <div className="flex items-center gap-0.5 rounded-full border border-black/5 bg-background/90 px-2 py-0.5 text-[11px] font-semibold tracking-tight text-foreground shadow-[0_2px_8px_rgba(0,0,0,0.12)] backdrop-blur-md dark:border-white/10 dark:bg-zinc-800/90 dark:shadow-[0_2px_12px_rgba(0,0,0,0.4)]">
+                        <span className="text-[9px] text-muted-foreground">$</span>
+                        <span>{value.toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <span className="text-[10px] font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                    {monthName}
+                  </span>
                 </div>
               )
             })}
