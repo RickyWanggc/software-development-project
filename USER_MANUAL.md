@@ -363,7 +363,7 @@ All entity actions follow an optimistic local update pattern combined with remot
 
 - **Lead Developers:**
   - Ricky Wang (rwang1@ggc.edu)
-  - Sebastian Londono Escobar (slondon24@outlook.com)
+  - Sebastian Londono Escobar (slondonoescobar@ggc.edu)
 - **Institution:** Georgia Gwinnett College (GGC)
 - **Course:** Software Development Capstone — Senior Project
 - **Faculty Advisor:** Dr. B
