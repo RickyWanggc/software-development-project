@@ -1609,19 +1609,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (currentUser?.role !== "admin") return false
 
       try {
+        // 1. Delete all subcollection device documents under officeFormat/{roomId}/devices
+        const subSnap = await getDocs(collection(db, "officeFormat", roomId, "devices"))
+        for (const subDoc of subSnap.docs) {
+          await deleteDoc(subDoc.ref)
+        }
+
+        // 2. Delete parent room document from officeFormat
         await deleteDoc(doc(db, "officeFormat", roomId))
       } catch (err) {
         console.warn("Error deleting room in Firestore:", err)
       }
 
+      // 3. Unlink devices in Firestore
+      const unlinkedDevices = devices.filter((d) => d.roomId === roomId)
+      for (const dev of unlinkedDevices) {
+        setDoc(
+          doc(db, "devices", dev.id),
+          { roomId: null, location: "Unassigned Area" },
+          { merge: true }
+        ).catch(() => {})
+      }
+
+      // 4. Update local state
       setRooms((prev) => prev.filter((r) => r.id !== roomId))
-      // Unlink devices in this room
       setDevices((prev) =>
-        prev.map((d) => (d.roomId === roomId ? { ...d, roomId: undefined, location: "Unassigned" } : d))
+        prev.map((d) =>
+          d.roomId === roomId ? { ...d, roomId: undefined, location: "Unassigned Area" } : d
+        )
       )
       return true
     },
-    [currentUser]
+    [currentUser, devices]
   )
 
   // -------------------------------------------------------------
