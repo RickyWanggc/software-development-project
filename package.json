@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build --webpack",
-    "start": "next start"
+    "start": "next start",
+    "sync": "node scripts/sync-firebase.mjs",
+    "seed": "node scripts/sync-firebase.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

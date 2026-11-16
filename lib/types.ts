@@ -138,6 +138,12 @@ export interface Ticket {
   status: TicketStatus
   createdAt: string
   messages?: TicketMessage[]
+  replyCount?: number
+  lastReplyAt?: string
+  lastReplyBy?: string
+  lastReplyRole?: Role
+  lastReplyPreview?: string
+  updatedAt?: string
 }
 
 export interface Notification {
