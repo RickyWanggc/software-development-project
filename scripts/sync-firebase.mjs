@@ -436,23 +436,20 @@ async function syncAll() {
     console.log("Authentication note:", authErr.message);
   }
 
-  // 1. Sync users with full names, titles, departments to 'users' and 'Users'
+  // 1. Sync users with full names, titles, departments to 'users'
   for (const u of users) {
     console.log(`Writing user ${u.name} (${u.id})...`);
     await setDoc(doc(db, "users", u.id), u, { merge: true });
-    await setDoc(doc(db, "Users", u.id), u, { merge: true });
 
     for (const dev of u.assignedDevices) {
       await setDoc(doc(db, "users", u.id, "devices", dev.id), dev, { merge: true });
-      await setDoc(doc(db, "Users", u.id, "devices", dev.id), dev, { merge: true });
     }
   }
 
-  // 2. Sync rooms to 'officeFormat' and 'office_rooms'
+  // 2. Sync rooms to 'officeFormat'
   for (const r of rooms) {
     console.log(`Writing room ${r.name} (${r.id}) to officeFormat...`);
     await setDoc(doc(db, "officeFormat", r.id), r, { merge: true });
-    await setDoc(doc(db, "office_rooms", r.id), r, { merge: true });
   }
 
   // 3. Sync devices

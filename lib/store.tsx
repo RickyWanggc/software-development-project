@@ -330,11 +330,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
         try {
-          let userDoc = await getDoc(doc(db, "Users", fbUser.uid))
-          if (!userDoc.exists()) {
-            userDoc = await getDoc(doc(db, "users", fbUser.uid))
-          }
-
+          const userDoc = await getDoc(doc(db, "users", fbUser.uid))
           let userData = userDoc.exists() ? userDoc.data() : null
 
           if (!userData) {
@@ -349,7 +345,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               status: "active",
             }
             try {
-              await setDoc(doc(db, "Users", fbUser.uid), userData)
+              await setDoc(doc(db, "users", fbUser.uid), userData)
             } catch (e) {
               console.warn("Initial Firestore write note:", e)
             }
@@ -428,25 +424,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         payload.status = defaultUser.status || "active"
       }
 
-      // 1. Update the user document in canonical Firestore "users" and mirror "Users"
+      // 1. Update the user document in canonical Firestore "users"
       try {
         await setDoc(doc(db, "users", targetUserId), payload, { merge: true })
-        await setDoc(doc(db, "Users", targetUserId), payload, { merge: true })
       } catch (err) {
         console.warn(`Firestore users doc update error for ${targetUserId}:`, err)
       }
 
-      // 2. Maintain subcollection in both collections
+      // 2. Maintain subcollection users/{userId}/devices
       try {
         for (const dev of assignedDevicesData) {
           await setDoc(doc(db, "users", targetUserId, "devices", dev.id), dev, { merge: true })
-          await setDoc(doc(db, "Users", targetUserId, "devices", dev.id), dev, { merge: true })
         }
       } catch (err) {
         console.warn("Subcollection sync note:", err)
       }
 
-      // 4. Update in-memory user state
+      // 3. Update in-memory user state
       setUsers((prev) =>
         prev.map((u) => {
           if (u.id === targetUserId) {
@@ -467,11 +461,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const removeDeviceFromUserSubcollection = useCallback(
     async (userId: string, deviceId: string): Promise<void> => {
       if (!userId || userId === "unassigned" || !deviceId) return
-      try {
-        await deleteDoc(doc(db, "Users", userId, "devices", deviceId))
-      } catch {
-        // ignore
-      }
       try {
         await deleteDoc(doc(db, "users", userId, "devices", deviceId))
       } catch {
@@ -505,7 +494,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             updatedAt: new Date().toISOString(),
           }
           await setDoc(doc(db, "users", u.id), uDoc, { merge: true })
-          await setDoc(doc(db, "Users", u.id), uDoc, { merge: true })
         }
       } catch (err) {
         console.warn("Initial users seed note:", err)
@@ -546,7 +534,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               updatedAt: new Date().toISOString(),
             }
             setDoc(doc(db, "users", d.id), healedDoc, { merge: true }).catch(() => {})
-            setDoc(doc(db, "Users", d.id), healedDoc, { merge: true }).catch(() => {})
           }
 
           return {
@@ -582,7 +569,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               updatedAt: new Date().toISOString(),
             }
             setDoc(doc(db, "users", initU.id), newDoc, { merge: true }).catch(() => {})
-            setDoc(doc(db, "Users", initU.id), newDoc, { merge: true }).catch(() => {})
           }
         }
 
@@ -607,26 +593,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    const unsubUsersLower = onSnapshot(
+    const unsubUsers = onSnapshot(
       collection(db, "users"),
       handleSnapshot,
       (error) => console.warn("Firestore users listener note:", error)
     )
 
-    // Fallback sync from legacy Users collection
-    const unsubUsersUpper = onSnapshot(
-      collection(db, "Users"),
-      (snapshot) => {
-        if (!snapshot.empty) {
-          handleSnapshot(snapshot)
-        }
-      },
-      (error) => console.warn("Firestore Users listener note:", error)
-    )
-
     return () => {
-      unsubUsersLower()
-      unsubUsersUpper()
+      unsubUsers()
     }
   }, [])
 
@@ -862,7 +836,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           try {
             for (const r of initialRooms) {
               await setDoc(doc(db, "officeFormat", r.id), r, { merge: true })
-              await setDoc(doc(db, "office_rooms", r.id), r, { merge: true })
             }
           } catch (e) {
             console.warn("Could not seed initial office format rooms:", e)
@@ -874,22 +847,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     )
 
-    // Fallback sync from legacy office_rooms
-    const unsubLegacyRooms = onSnapshot(
-      collection(db, "office_rooms"),
-      (snapshot) => {
-        if (!snapshot.empty) {
-          snapshot.docs.forEach((d) => {
-            setDoc(doc(db, "officeFormat", d.id), d.data(), { merge: true }).catch(() => {})
-          })
-        }
-      },
-      () => {}
-    )
-
     return () => {
       unsubOfficeFormat()
-      unsubLegacyRooms()
     }
   }, [])
 
@@ -939,10 +898,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (input.includes("@")) {
         try {
           const cred = await signInWithEmailAndPassword(auth, input, password)
-          let userDoc = await getDoc(doc(db, "Users", cred.user.uid))
-          if (!userDoc.exists()) {
-            userDoc = await getDoc(doc(db, "users", cred.user.uid))
-          }
+          const userDoc = await getDoc(doc(db, "users", cred.user.uid))
           const udata = userDoc.exists() ? userDoc.data() : null
           const rawRole = udata?.role || udata?.Role || "user"
           const role = (String(rawRole).toLowerCase() === "admin" ? "admin" : "user") as Role
@@ -1076,16 +1032,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const cred = await createUserWithEmailAndPassword(secondaryAuth, user.email.trim(), tempPass)
         newUid = cred.user.uid
 
-        await setDoc(doc(db, "Users", newUid), docData, { merge: true })
         await setDoc(doc(db, "users", newUid), docData, { merge: true })
         await signOut(secondaryAuth)
       } catch (err: any) {
         console.warn("Firebase Auth account creation note:", err?.message || err)
         try {
-          await setDoc(doc(db, "Users", newUid), docData, { merge: true })
           await setDoc(doc(db, "users", newUid), docData, { merge: true })
         } catch (e) {
-          console.warn("Direct Firestore Users write note:", e)
+          console.warn("Direct Firestore users write note:", e)
         }
       }
 
@@ -1138,9 +1092,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Update Firestore in both "Users" and "users"
+      // Update Firestore in "users" collection
       try {
-        await setDoc(doc(db, "Users", user.id), user, { merge: true })
         await setDoc(doc(db, "users", user.id), user, { merge: true })
       } catch (err) {
         console.warn("Error updating user in Firestore:", err)
@@ -1498,6 +1451,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const device = devices.find((d) => d.id === deviceId)
       if (!device || currentUser?.role !== "admin") return
 
+      const prevRoomId = device.roomId || null
       const targetRoom = roomId ? rooms.find((r) => r.id === roomId) : null
       const updatedDevice: Device = {
         ...device,
@@ -1505,17 +1459,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         location: targetRoom ? `${targetRoom.name} (${targetRoom.code})` : "Unassigned Area",
       }
 
-      // 1. Update Firestore
+      // 1. Update Firestore device
       try {
         await setDoc(doc(db, "devices", deviceId), updatedDevice, { merge: true })
       } catch (err) {
         console.warn("Error updating device room in Firestore:", err)
       }
 
-      // 2. Optimistic local update
+      // 2. Sync target room in officeFormat
+      if (roomId) {
+        const roomDevices = devices
+          .filter((d) => d.id !== deviceId && d.roomId === roomId)
+          .concat(updatedDevice)
+        const roomPayload = {
+          deviceCount: roomDevices.length,
+          assignedDeviceIds: roomDevices.map((d) => d.id),
+          updatedAt: new Date().toISOString(),
+        }
+        setDoc(doc(db, "officeFormat", roomId), roomPayload, { merge: true }).catch(() => {})
+        setDoc(doc(db, "officeFormat", roomId, "devices", deviceId), updatedDevice, { merge: true }).catch(() => {})
+      }
+
+      // 3. Remove from previous room in officeFormat if any
+      if (prevRoomId && prevRoomId !== roomId) {
+        const prevRoomDevices = devices.filter((d) => d.id !== deviceId && d.roomId === prevRoomId)
+        const prevPayload = {
+          deviceCount: prevRoomDevices.length,
+          assignedDeviceIds: prevRoomDevices.map((d) => d.id),
+          updatedAt: new Date().toISOString(),
+        }
+        setDoc(doc(db, "officeFormat", prevRoomId), prevPayload, { merge: true }).catch(() => {})
+        deleteDoc(doc(db, "officeFormat", prevRoomId, "devices", deviceId)).catch(() => {})
+      }
+
+      // 4. Optimistic local update
       setDevices((prev) => prev.map((d) => (d.id === deviceId ? updatedDevice : d)))
 
-      // 3. Activity Log
+      // 5. Activity Log
       await logActivity({
         actionType: "DEVICE_UPDATED",
         entityType: "device",
@@ -1539,7 +1519,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       try {
         await setDoc(doc(db, "officeFormat", newId), newRoom)
-        await setDoc(doc(db, "office_rooms", newId), newRoom)
       } catch (err) {
         console.warn("Error creating room in Firestore:", err)
       }
@@ -1565,7 +1544,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       try {
         await setDoc(doc(db, "officeFormat", room.id), room, { merge: true })
-        await setDoc(doc(db, "office_rooms", room.id), room, { merge: true })
       } catch (err) {
         console.warn("Error updating room in Firestore:", err)
       }
@@ -1582,7 +1560,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       try {
         await deleteDoc(doc(db, "officeFormat", roomId))
-        await deleteDoc(doc(db, "office_rooms", roomId))
       } catch (err) {
         console.warn("Error deleting room in Firestore:", err)
       }
@@ -1834,21 +1811,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           deviceCount: u.deviceCount || (u.assignedDevices?.length ?? 0),
           updatedAt: new Date().toISOString(),
         }
-        await setDoc(doc(db, "Users", u.id), uDoc, { merge: true })
         await setDoc(doc(db, "users", u.id), uDoc, { merge: true })
 
         if (u.assignedDevices?.length) {
           for (const dev of u.assignedDevices) {
-            await setDoc(doc(db, "Users", u.id, "devices", dev.id), dev, { merge: true })
             await setDoc(doc(db, "users", u.id, "devices", dev.id), dev, { merge: true })
           }
         }
       }
 
-      // 2. Sync all office rooms to "officeFormat" and "office_rooms"
+      // 2. Sync all office rooms to "officeFormat"
       for (const r of rooms) {
         await setDoc(doc(db, "officeFormat", r.id), r, { merge: true })
-        await setDoc(doc(db, "office_rooms", r.id), r, { merge: true })
       }
 
       // 3. Sync all devices
