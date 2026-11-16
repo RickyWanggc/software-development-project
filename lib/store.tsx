@@ -108,6 +108,7 @@ interface StoreValue {
     targetUserId?: string
     ticketId?: string
   }) => Promise<void>
+  syncAllToFirestore: () => Promise<{ success: boolean; message: string }>
   selectedDeviceForModal: Device | null
   setSelectedDeviceForModal: (device: Device | null) => void
   selectedUserForModal: User | null
@@ -1715,6 +1716,67 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [spendingRecords]
   )
 
+  // -------------------------------------------------------------
+  // Manual Full Sync Trigger (Pushes Users, Rooms, Devices to Firebase)
+  // -------------------------------------------------------------
+  const syncAllToFirestore = useCallback(async (): Promise<{ success: boolean; message: string }> => {
+    try {
+      // 1. Sync all users & subcollections to both "Users" and "users"
+      for (const u of users) {
+        const uDoc = {
+          id: u.id,
+          name: u.name,
+          username: u.username,
+          email: u.email,
+          role: u.role,
+          department: u.department,
+          title: u.title,
+          location: u.location,
+          status: u.status || "active",
+          assignedDevices: u.assignedDevices || [],
+          assignedDeviceIds: u.assignedDeviceIds || [],
+          deviceCount: u.deviceCount || (u.assignedDevices?.length ?? 0),
+          updatedAt: new Date().toISOString(),
+        }
+        await setDoc(doc(db, "Users", u.id), uDoc, { merge: true })
+        await setDoc(doc(db, "users", u.id), uDoc, { merge: true })
+
+        if (u.assignedDevices?.length) {
+          for (const dev of u.assignedDevices) {
+            await setDoc(doc(db, "Users", u.id, "devices", dev.id), dev, { merge: true })
+            await setDoc(doc(db, "users", u.id, "devices", dev.id), dev, { merge: true })
+          }
+        }
+      }
+
+      // 2. Sync all office rooms
+      for (const r of rooms) {
+        await setDoc(doc(db, "office_rooms", r.id), r, { merge: true })
+      }
+
+      // 3. Sync all devices
+      for (const d of devices) {
+        await setDoc(doc(db, "devices", d.id), d, { merge: true })
+      }
+
+      // 4. Sync initial/current spending records
+      for (const s of spendingRecords) {
+        await setDoc(doc(db, "spending", s.year), s, { merge: true })
+      }
+
+      return {
+        success: true,
+        message: `Successfully synchronized ${users.length} users, ${rooms.length} office rooms, and ${devices.length} devices to Firebase!`,
+      }
+    } catch (err: any) {
+      console.error("Manual Firestore sync failed:", err)
+      return {
+        success: false,
+        message: err?.message || "Failed to push data to Firebase. Please verify Firestore rules.",
+      }
+    }
+  }, [users, rooms, devices, spendingRecords])
+
   const value = useMemo<StoreValue>(
     () => ({
       currentUser,
@@ -1751,6 +1813,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       logActivity,
       logAiSearch,
       addNotification,
+      syncAllToFirestore,
       selectedDeviceForModal,
       setSelectedDeviceForModal,
       selectedUserForModal,
@@ -1793,6 +1856,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       logActivity,
       logAiSearch,
       addNotification,
+      syncAllToFirestore,
       selectedDeviceForModal,
       selectedUserForModal,
       selectedTicketForChat,

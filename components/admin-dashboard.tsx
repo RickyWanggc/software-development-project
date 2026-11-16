@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { useStore } from "@/lib/store"
 import {
   HardDrive,
@@ -16,6 +16,9 @@ import {
   ShieldCheck,
   AlertCircle,
   ExternalLink,
+  Database,
+  Check,
+  Loader2,
 } from "lucide-react"
 import type { ActivityLog } from "@/lib/types"
 
@@ -30,7 +33,23 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     activityLogs,
     setSelectedDeviceForModal,
     setSelectedUserForModal,
+    syncAllToFirestore,
   } = useStore()
+
+  const [syncing, setSyncing] = useState(false)
+  const [syncStatus, setSyncStatus] = useState<string | null>(null)
+
+  const handleManualSync = async () => {
+    setSyncing(true)
+    setSyncStatus(null)
+    try {
+      const res = await syncAllToFirestore()
+      setSyncStatus(res.message)
+      setTimeout(() => setSyncStatus(null), 5000)
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   // Real-time metric calculations from Firestore collections
   const totalDevices = devices.length
@@ -163,6 +182,24 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
+            onClick={handleManualSync}
+            disabled={syncing}
+            className="inline-flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-sm font-semibold text-primary shadow-sm transition-all hover:bg-primary/20 active:scale-[0.98] disabled:opacity-50"
+            title="Force push all local and in-memory Users, Office Rooms, and Devices directly into Firestore"
+          >
+            {syncing ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Syncing to Firebase…
+              </>
+            ) : (
+              <>
+                <Database className="size-4" />
+                Push All to Firebase
+              </>
+            )}
+          </button>
+          <button
             onClick={() => onNavigate("activity-center")}
             className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-sm font-medium shadow-sm transition-all hover:bg-muted active:scale-[0.98]"
           >
@@ -178,6 +215,13 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
           </button>
         </div>
       </header>
+
+      {syncStatus && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-700 dark:text-emerald-300 animate-mac-fade-in">
+          <Check className="size-4 shrink-0 text-emerald-600" />
+          <span>{syncStatus}</span>
+        </div>
+      )}
 
       {/* Real-time KPI Metric Cards */}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
