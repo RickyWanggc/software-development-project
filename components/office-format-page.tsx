@@ -121,6 +121,8 @@ export function OfficeFormatPage() {
   const [isBuilderMode, setIsBuilderMode] = useState(false)
 
   // New room modal state
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
   const [newRoomName, setNewRoomName] = useState("")
   const [newRoomCode, setNewRoomCode] = useState("")
   const [newRoomType, setNewRoomType] = useState<RoomType>("office")
@@ -133,9 +135,17 @@ export function OfficeFormatPage() {
 
   // Filter rooms based on admin status
   const visibleRooms = useMemo(() => {
-    return rooms.filter((r) => {
+    const list = rooms.filter((r) => {
       if (!isAdmin && r.adminOnly) return false
       if (activeFloor !== "all" && r.floor && r.floor !== activeFloor) return false
+      return true
+    })
+
+    // Strict deduplication by room id to prevent duplicate card rendering
+    const seen = new Set<string>()
+    return list.filter((r) => {
+      if (seen.has(r.id)) return false
+      seen.add(r.id)
       return true
     })
   }, [rooms, isAdmin, activeFloor])
@@ -197,25 +207,48 @@ export function OfficeFormatPage() {
 
   const handleCreateRoomSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newRoomName.trim() || !newRoomCode.trim()) return
+    if (isSubmitting) return
 
-    await createRoom({
-      name: newRoomName.trim(),
-      code: newRoomCode.trim().toUpperCase(),
-      type: newRoomType,
-      floor: newRoomFloor,
-      capacity: Number(newRoomCapacity) || 4,
-      description: newRoomDesc.trim(),
-      adminOnly: newRoomAdminOnly,
-      w: Number(newRoomWidth) || 4,
-      h: Number(newRoomHeight) || 2,
-    })
+    const trimmedName = newRoomName.trim()
+    const trimmedCode = newRoomCode.trim().toUpperCase()
+    if (!trimmedName || !trimmedCode) return
 
-    // Reset & close
-    setNewRoomName("")
-    setNewRoomCode("")
-    setNewRoomDesc("")
-    setShowAddRoom(false)
+    // Guard against duplicate code in memory
+    if (rooms.some((r) => (r.code || "").toUpperCase() === trimmedCode)) {
+      setFormError(`A room with code "${trimmedCode}" already exists. Please choose a different identifier.`)
+      return
+    }
+
+    setFormError(null)
+    setIsSubmitting(true)
+
+    try {
+      const ok = await createRoom({
+        name: trimmedName,
+        code: trimmedCode,
+        type: newRoomType,
+        floor: newRoomFloor,
+        capacity: Number(newRoomCapacity) || 4,
+        description: newRoomDesc.trim(),
+        adminOnly: newRoomAdminOnly,
+        w: Number(newRoomWidth) || 4,
+        h: Number(newRoomHeight) || 2,
+      })
+
+      if (ok) {
+        // Reset & close
+        setNewRoomName("")
+        setNewRoomCode("")
+        setNewRoomDesc("")
+        setShowAddRoom(false)
+      } else {
+        setFormError("Could not create room. Identifier code may already exist.")
+      }
+    } catch (err: any) {
+      setFormError(err?.message || "Failed to create room.")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -262,7 +295,10 @@ export function OfficeFormatPage() {
 
               <button
                 type="button"
-                onClick={() => setShowAddRoom(true)}
+                onClick={() => {
+                  setShowAddRoom(true)
+                  setFormError(null)
+                }}
                 className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-95"
               >
                 <Plus className="size-4" />
@@ -639,6 +675,13 @@ export function OfficeFormatPage() {
               </button>
             </div>
 
+            {formError && (
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <ShieldAlert className="size-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
             <div className="mt-4 flex flex-col gap-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1 font-medium text-muted-foreground">
@@ -719,16 +762,18 @@ export function OfficeFormatPage() {
             <div className="mt-6 flex items-center justify-end gap-2 border-t border-border/60 pt-3">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => setShowAddRoom(false)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted"
+                className="rounded-xl border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/90"
+                disabled={isSubmitting}
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5"
               >
-                Place Room on Blueprint
+                {isSubmitting ? "Placing Room…" : "Place Room on Blueprint"}
               </button>
             </div>
           </form>

@@ -831,7 +831,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ...(d.data() as OfficeRoom),
             id: d.id,
           }))
-          setRooms(firestoreRooms)
+
+          // Deduplicate by id and code
+          const seenIds = new Set<string>()
+          const seenCodes = new Set<string>()
+          const uniqueRooms: OfficeRoom[] = []
+
+          for (const rm of firestoreRooms) {
+            const codeUpper = (rm.code || "").toUpperCase()
+            if (!seenIds.has(rm.id) && (!codeUpper || !seenCodes.has(codeUpper))) {
+              seenIds.add(rm.id)
+              if (codeUpper) seenCodes.add(codeUpper)
+              uniqueRooms.push(rm)
+            }
+          }
+
+          // Sort rooms: initial standard rooms (room-1..room-5) first, then newly placed rooms chronologically
+          const getRoomSortKey = (r: OfficeRoom) => {
+            const match = r.id.match(/^room-(\d+)$/)
+            if (match) {
+              return parseInt(match[1], 10)
+            }
+            return 9999999999999
+          }
+          uniqueRooms.sort((a, b) => getRoomSortKey(a) - getRoomSortKey(b))
+
+          setRooms(uniqueRooms)
         } else {
           try {
             for (const r of initialRooms) {
@@ -1514,16 +1539,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const createRoom = useCallback(
     async (room: Omit<OfficeRoom, "id">): Promise<boolean> => {
       if (currentUser?.role !== "admin") return false
-      const newId = `room-${Date.now()}`
-      const newRoom: OfficeRoom = { ...room, id: newId }
 
+      const trimmedCode = (room.code || "").trim().toUpperCase()
+      // Guard against duplicate room codes
+      if (rooms.some((r) => (r.code || "").toUpperCase() === trimmedCode)) {
+        console.warn(`Room code ${trimmedCode} already exists`)
+        return false
+      }
+
+      const newId = `room-${Date.now()}`
+      const newRoom: OfficeRoom = {
+        ...room,
+        code: trimmedCode,
+        id: newId,
+        createdAt: new Date().toISOString(),
+      }
+
+      // 1. Deduplicated optimistic local update
+      setRooms((prev) => {
+        if (prev.some((r) => r.id === newId || (r.code && r.code.toUpperCase() === trimmedCode))) {
+          return prev
+        }
+        return [...prev, newRoom]
+      })
+
+      // 2. Persist to Firestore
       try {
         await setDoc(doc(db, "officeFormat", newId), newRoom)
       } catch (err) {
         console.warn("Error creating room in Firestore:", err)
+        // Rollback optimistic addition if Firestore write failed
+        setRooms((prev) => prev.filter((r) => r.id !== newId))
+        return false
       }
 
-      setRooms((prev) => [...prev, newRoom])
+      // 3. Log activity
       await logActivity({
         actionType: "DEVICE_CREATED",
         entityType: "system",
@@ -1535,7 +1585,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       })
       return true
     },
-    [currentUser, logActivity]
+    [currentUser, rooms, logActivity]
   )
 
   const updateRoom = useCallback(
