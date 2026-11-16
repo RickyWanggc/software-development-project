@@ -97,6 +97,204 @@ const roomTypeStyles: Record<
   },
 }
 
+interface AddRoomModalProps {
+  isOpen: boolean
+  onClose: () => void
+  existingCodes: string[]
+  onCreateRoom: (room: Omit<OfficeRoom, "id">) => Promise<boolean>
+}
+
+function AddRoomModal({ isOpen, onClose, existingCodes, onCreateRoom }: AddRoomModalProps) {
+  const [name, setName] = useState("")
+  const [code, setCode] = useState("")
+  const [type, setType] = useState<RoomType>("office")
+  const [floor, setFloor] = useState("Floor 2")
+  const [capacity, setCapacity] = useState(8)
+  const [desc, setDesc] = useState("")
+  const [adminOnly, setAdminOnly] = useState(false)
+  const [width, setWidth] = useState(4)
+  const [height, setHeight] = useState(2)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  if (!isOpen) return null
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (isSubmitting) return
+
+    const trimmedName = name.trim()
+    const trimmedCode = code.trim().toUpperCase()
+    if (!trimmedName || !trimmedCode) return
+
+    if (existingCodes.includes(trimmedCode)) {
+      setFormError(`A room with code "${trimmedCode}" already exists. Please choose a different identifier.`)
+      return
+    }
+
+    setFormError(null)
+    setIsSubmitting(true)
+
+    try {
+      const ok = await onCreateRoom({
+        name: trimmedName,
+        code: trimmedCode,
+        type,
+        floor,
+        capacity: Number(capacity) || 4,
+        description: desc.trim(),
+        adminOnly,
+        w: Number(width) || 4,
+        h: Number(height) || 2,
+      })
+
+      if (ok) {
+        setName("")
+        setCode("")
+        setDesc("")
+        onClose()
+      } else {
+        setFormError("Could not create room block. Check permissions or duplicate identifier.")
+      }
+    } catch (err: any) {
+      setFormError(err?.message || "Failed to create room.")
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <div
+      className="animate-mac-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6 backdrop-blur-sm"
+      onMouseDown={onClose}
+    >
+      <form
+        onSubmit={handleSubmit}
+        onMouseDown={(e) => e.stopPropagation()}
+        className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-3xl border border-white/20 p-6 shadow-2xl"
+      >
+        <div className="flex items-start justify-between border-b border-border/60 pb-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">Place Office Room Block</h2>
+            <p className="text-xs text-muted-foreground">
+              Build and construct a new room or zone on the architectural floor plan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-secondary p-1 text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {formError && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <ShieldAlert className="size-4 shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-col gap-3.5 text-xs">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 font-medium text-muted-foreground">
+              Room Name
+              <input
+                required
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Dining Room / Rec Room"
+                className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </label>
+            <label className="flex flex-col gap-1 font-medium text-muted-foreground">
+              Identifier Code
+              <input
+                required
+                type="text"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="e.g. REC-01"
+                className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground outline-none uppercase focus:ring-2 focus:ring-primary/30"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <AppleSelect<RoomType>
+              label="Room Block Style"
+              value={type}
+              onChange={(val) => setType(val)}
+              options={[
+                { value: "office", label: "Open Workstation", icon: <span>💻</span> },
+                { value: "conference", label: "Conference Room", icon: <span>🏢</span> },
+                { value: "breakout", label: "Creative Lab / Rec Room", icon: <span>🎨</span> },
+                { value: "server-room", label: "Server Infrastructure", icon: <span>⚡</span> },
+                { value: "hot-desk", label: "Hot Desk Zone", icon: <span>☕</span> },
+                { value: "reception", label: "Reception / Lobby", icon: <span>🛋️</span> },
+                { value: "storage", label: "Depot / IT Staging", icon: <span>📦</span> },
+              ]}
+            />
+
+            <AppleSelect<string>
+              label="Floor"
+              value={floor}
+              onChange={(val) => setFloor(val)}
+              options={[
+                { value: "Floor 1", label: "Floor 1" },
+                { value: "Floor 2", label: "Floor 2" },
+                { value: "Floor 3", label: "Floor 3" },
+                { value: "Basement Depot", label: "Basement Depot" },
+              ]}
+            />
+          </div>
+
+          <label className="flex flex-col gap-1 font-medium text-muted-foreground">
+            Description / Interior Details
+            <textarea
+              rows={2}
+              value={desc}
+              onChange={(e) => setDesc(e.target.value)}
+              placeholder="Furniture layout, displays, whiteboard, conference equipment…"
+              className="rounded-xl border border-border bg-background p-2.5 text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </label>
+
+          <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={adminOnly}
+              onChange={(e) => setAdminOnly(e.target.checked)}
+              className="size-4 rounded border-border text-primary focus:ring-primary/30"
+            />
+            <span>Private Infrastructure Zone (Admin only visibility for servers & networking)</span>
+          </label>
+        </div>
+
+        <div className="mt-6 flex items-center justify-end gap-2 border-t border-border/60 pt-3">
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={onClose}
+            className="rounded-xl border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5"
+          >
+            {isSubmitting ? "Placing Room…" : "Place Room on Blueprint"}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 export function OfficeFormatPage() {
   const {
     currentUser,
@@ -120,18 +318,10 @@ export function OfficeFormatPage() {
   // Builder Blueprint Mode (Sims block placer)
   const [isBuilderMode, setIsBuilderMode] = useState(false)
 
-  // New room modal state
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [newRoomName, setNewRoomName] = useState("")
-  const [newRoomCode, setNewRoomCode] = useState("")
-  const [newRoomType, setNewRoomType] = useState<RoomType>("office")
-  const [newRoomFloor, setNewRoomFloor] = useState("Floor 2")
-  const [newRoomCapacity, setNewRoomCapacity] = useState(8)
-  const [newRoomDesc, setNewRoomDesc] = useState("")
-  const [newRoomAdminOnly, setNewRoomAdminOnly] = useState(false)
-  const [newRoomWidth, setNewRoomWidth] = useState(4)
-  const [newRoomHeight, setNewRoomHeight] = useState(2)
+  const existingCodes = useMemo(
+    () => rooms.map((r) => (r.code || "").toUpperCase()),
+    [rooms]
+  )
 
   // Filter rooms based on admin status
   const visibleRooms = useMemo(() => {
@@ -187,7 +377,9 @@ export function OfficeFormatPage() {
     if (!isAdmin) return
     e.preventDefault()
     e.dataTransfer.dropEffect = "move"
-    setDragHoverRoomId(roomId)
+    if (dragHoverRoomId !== roomId) {
+      setDragHoverRoomId(roomId)
+    }
   }
 
   const handleDragLeave = () => {
@@ -202,52 +394,6 @@ export function OfficeFormatPage() {
     setDraggedDeviceId(null)
     if (deviceId) {
       await assignDeviceToRoom(deviceId, roomId)
-    }
-  }
-
-  const handleCreateRoomSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (isSubmitting) return
-
-    const trimmedName = newRoomName.trim()
-    const trimmedCode = newRoomCode.trim().toUpperCase()
-    if (!trimmedName || !trimmedCode) return
-
-    // Guard against duplicate code in memory
-    if (rooms.some((r) => (r.code || "").toUpperCase() === trimmedCode)) {
-      setFormError(`A room with code "${trimmedCode}" already exists. Please choose a different identifier.`)
-      return
-    }
-
-    setFormError(null)
-    setIsSubmitting(true)
-
-    try {
-      const ok = await createRoom({
-        name: trimmedName,
-        code: trimmedCode,
-        type: newRoomType,
-        floor: newRoomFloor,
-        capacity: Number(newRoomCapacity) || 4,
-        description: newRoomDesc.trim(),
-        adminOnly: newRoomAdminOnly,
-        w: Number(newRoomWidth) || 4,
-        h: Number(newRoomHeight) || 2,
-      })
-
-      if (ok) {
-        // Reset & close
-        setNewRoomName("")
-        setNewRoomCode("")
-        setNewRoomDesc("")
-        setShowAddRoom(false)
-      } else {
-        setFormError("Could not create room. Identifier code may already exist.")
-      }
-    } catch (err: any) {
-      setFormError(err?.message || "Failed to create room.")
-    } finally {
-      setIsSubmitting(false)
     }
   }
 
@@ -649,136 +795,12 @@ export function OfficeFormatPage() {
       </div>
 
       {/* Place New Room Modal (Sims Construction Dialog) */}
-      {showAddRoom && (
-        <div
-          className="animate-mac-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-6 backdrop-blur-md"
-          onMouseDown={() => setShowAddRoom(false)}
-        >
-          <form
-            onSubmit={handleCreateRoomSubmit}
-            onMouseDown={(e) => e.stopPropagation()}
-            className="animate-mac-scale-in mac-glass-strong mac-shadow-lg flex max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-3xl border border-white/20 p-6 shadow-2xl"
-          >
-            <div className="flex items-start justify-between border-b border-border/60 pb-3">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight">Place Office Room Block</h2>
-                <p className="text-xs text-muted-foreground">
-                  Build and construct a new room or zone on the architectural floor plan.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAddRoom(false)}
-                className="rounded-full bg-secondary p-1 text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            {formError && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                <ShieldAlert className="size-4 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <div className="mt-4 flex flex-col gap-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1 font-medium text-muted-foreground">
-                  Room Name
-                  <input
-                    required
-                    type="text"
-                    value={newRoomName}
-                    onChange={(e) => setNewRoomName(e.target.value)}
-                    placeholder="e.g. Dining Room / Rec Room"
-                    className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 font-medium text-muted-foreground">
-                  Identifier Code
-                  <input
-                    required
-                    type="text"
-                    value={newRoomCode}
-                    onChange={(e) => setNewRoomCode(e.target.value)}
-                    placeholder="e.g. REC-01"
-                    className="rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground outline-none uppercase focus:ring-2 focus:ring-primary/30"
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <AppleSelect<RoomType>
-                  label="Room Block Style"
-                  value={newRoomType}
-                  onChange={(val) => setNewRoomType(val)}
-                  options={[
-                    { value: "office", label: "Open Workstation", icon: <span>💻</span> },
-                    { value: "conference", label: "Conference Room", icon: <span>🏢</span> },
-                    { value: "breakout", label: "Creative Lab / Rec Room", icon: <span>🎨</span> },
-                    { value: "server-room", label: "Server Infrastructure", icon: <span>⚡</span> },
-                    { value: "hot-desk", label: "Hot Desk Zone", icon: <span>☕</span> },
-                    { value: "reception", label: "Reception / Lobby", icon: <span>🛋️</span> },
-                    { value: "storage", label: "Depot / IT Staging", icon: <span>📦</span> },
-                  ]}
-                />
-
-                <AppleSelect<string>
-                  label="Floor"
-                  value={newRoomFloor}
-                  onChange={(val) => setNewRoomFloor(val)}
-                  options={[
-                    { value: "Floor 1", label: "Floor 1" },
-                    { value: "Floor 2", label: "Floor 2" },
-                    { value: "Floor 3", label: "Floor 3" },
-                    { value: "Basement Depot", label: "Basement Depot" },
-                  ]}
-                />
-              </div>
-
-              <label className="flex flex-col gap-1 font-medium text-muted-foreground">
-                Description / Interior Details
-                <textarea
-                  rows={2}
-                  value={newRoomDesc}
-                  onChange={(e) => setNewRoomDesc(e.target.value)}
-                  placeholder="Furniture layout, displays, whiteboard, conference equipment…"
-                  className="rounded-xl border border-border bg-background p-2.5 text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/30"
-                />
-              </label>
-
-              <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={newRoomAdminOnly}
-                  onChange={(e) => setNewRoomAdminOnly(e.target.checked)}
-                  className="size-4 rounded border-border text-primary focus:ring-primary/30"
-                />
-                <span>Private Infrastructure Zone (Admin only visibility for servers & networking)</span>
-              </label>
-            </div>
-
-            <div className="mt-6 flex items-center justify-end gap-2 border-t border-border/60 pt-3">
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => setShowAddRoom(false)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50 flex items-center gap-1.5"
-              >
-                {isSubmitting ? "Placing Room…" : "Place Room on Blueprint"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <AddRoomModal
+        isOpen={showAddRoom}
+        onClose={() => setShowAddRoom(false)}
+        existingCodes={existingCodes}
+        onCreateRoom={createRoom}
+      />
     </div>
   )
 }

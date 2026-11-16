@@ -1600,7 +1600,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         createdAt: new Date().toISOString(),
       }
 
-      // 1. Deduplicated optimistic local update
+      // 1. Deduplicated optimistic local update - instant 0ms UI responsiveness
       setRooms((prev) => {
         if (prev.some((r) => r.id === newId || (r.code && r.code.toUpperCase() === trimmedCode))) {
           return prev
@@ -1608,18 +1608,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return [...prev, newRoom]
       })
 
-      // 2. Persist to Firestore
-      try {
-        await setDoc(doc(db, "officeFormat", newId), newRoom)
-      } catch (err) {
+      // 2. Persist to Firestore in the background without blocking UI
+      setDoc(doc(db, "officeFormat", newId), newRoom).catch((err) => {
         console.warn("Error creating room in Firestore:", err)
         // Rollback optimistic addition if Firestore write failed
         setRooms((prev) => prev.filter((r) => r.id !== newId))
-        return false
-      }
+      })
 
-      // 3. Log activity
-      await logActivity({
+      // 3. Log activity in background
+      logActivity({
         actionType: "DEVICE_CREATED",
         entityType: "system",
         entityId: newId,
@@ -1627,7 +1624,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         details: {
           summary: `${currentUser.name} created office room ${newRoom.name} (${newRoom.code})`,
         },
-      })
+      }).catch(() => {})
+
       return true
     },
     [currentUser, rooms, logActivity]
