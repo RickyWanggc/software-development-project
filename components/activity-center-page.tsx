@@ -20,6 +20,8 @@ import {
   ArrowUpDown,
   Sparkles,
   Info,
+  MessageSquare,
+  Reply,
 } from "lucide-react"
 import { AppleSelect, type AppleSelectOption } from "./apple-select"
 
@@ -28,8 +30,11 @@ export function ActivityCenterPage() {
     activityLogs,
     devices,
     users,
+    tickets,
     setSelectedDeviceForModal,
     setSelectedUserForModal,
+    setSelectedTicketForChat,
+    markTicketMessagesAsRead,
   } = useStore()
 
   const [viewMode, setViewMode] = useState<"table" | "timeline">("table")
@@ -73,6 +78,8 @@ export function ActivityCenterPage() {
           if (log.actionType !== "LOGIN" && log.actionType !== "LOGOUT") return false
         } else if (selectedActionFilter === "ai") {
           if (log.actionType !== "AI_SEARCH") return false
+        } else if (selectedActionFilter === "chat") {
+          if (!log.actionType.startsWith("TICKET_") && log.entityType !== "ticket") return false
         } else if (log.actionType !== selectedActionFilter) {
           return false
         }
@@ -284,6 +291,7 @@ export function ActivityCenterPage() {
               onChange={setSelectedActionFilter}
               options={[
                 { value: "all", label: "All Action Types" },
+                { value: "chat", label: "Chat & Ticket Activity" },
                 { value: "device", label: "Device Actions" },
                 { value: "user", label: "User Actions" },
                 { value: "auth", label: "Auth (Login/Logout)" },
@@ -452,15 +460,36 @@ export function ActivityCenterPage() {
                         {summary}
                       </td>
 
-                      {/* Inspect button */}
+                      {/* Inspect & Reply buttons */}
                       <td className="whitespace-nowrap px-5 py-3.5 text-right">
-                        <button
-                          onClick={() => setInspectLog(log)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium hover:bg-muted hover:text-foreground"
-                        >
-                          <Eye className="size-3.5" />
-                          Inspect
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {(() => {
+                            const linkedId = log.details?.ticketId || (log.entityType === "ticket" ? log.entityId : undefined)
+                            const targetTicket = linkedId ? tickets.find((t) => t.id === linkedId) : null
+                            if (!targetTicket) return null
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  markTicketMessagesAsRead(targetTicket.id)
+                                  setSelectedTicketForChat(targetTicket)
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground shadow-2xs transition-all active:scale-95 cursor-pointer"
+                                title="Reply to message"
+                              >
+                                <Reply className="size-3" />
+                                Reply
+                              </button>
+                            )
+                          })()}
+                          <button
+                            onClick={() => setInspectLog(log)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium hover:bg-muted hover:text-foreground cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                            Inspect
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -510,13 +539,33 @@ export function ActivityCenterPage() {
                         </span>
                       </div>
 
-                      <button
-                        onClick={() => setInspectLog(log)}
-                        className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-                      >
-                        <Eye className="size-3" />
-                        Details
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {(() => {
+                          const linkedId = log.details?.ticketId || (log.entityType === "ticket" ? log.entityId : undefined)
+                          const targetTicket = linkedId ? tickets.find((t) => t.id === linkedId) : null
+                          if (!targetTicket) return null
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                markTicketMessagesAsRead(targetTicket.id)
+                                setSelectedTicketForChat(targetTicket)
+                              }}
+                              className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Reply className="size-3" />
+                              Reply
+                            </button>
+                          )
+                        })()}
+                        <button
+                          onClick={() => setInspectLog(log)}
+                          className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Eye className="size-3" />
+                          Details
+                        </button>
+                      </div>
                     </div>
 
                     <p className="text-sm font-medium text-foreground">{summary}</p>
@@ -632,10 +681,32 @@ export function ActivityCenterPage() {
               </div>
             </div>
 
-            <div className="border-t border-border/60 p-4 flex justify-end">
+            <div className="border-t border-border/60 p-4 flex items-center justify-between">
+              <div>
+                {(() => {
+                  const linkedId = inspectLog.details?.ticketId || (inspectLog.entityType === "ticket" ? inspectLog.entityId : undefined)
+                  const targetTicket = linkedId ? tickets.find((t) => t.id === linkedId) : null
+                  if (!targetTicket) return null
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markTicketMessagesAsRead(targetTicket.id)
+                        setSelectedTicketForChat(targetTicket)
+                        setInspectLog(null)
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 transition-all cursor-pointer"
+                    >
+                      <Reply className="size-3.5" />
+                      Reply to Ticket #{targetTicket.id}
+                    </button>
+                  )
+                })()}
+              </div>
+
               <button
                 onClick={() => setInspectLog(null)}
-                className="rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground"
+                className="rounded-xl border border-border px-4 py-2 text-xs font-medium text-foreground hover:bg-muted cursor-pointer"
               >
                 Close
               </button>

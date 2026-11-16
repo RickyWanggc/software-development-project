@@ -59,6 +59,7 @@ export interface OfficeRoom {
   y?: number // grid row start (1-8)
   w?: number // grid col span (1-6)
   h?: number // grid row span (1-4)
+  createdAt?: string
 }
 
 export interface AssignmentEvent {
@@ -122,6 +123,7 @@ export interface TicketMessage {
   senderRole: Role
   content: string
   createdAt: string
+  read?: boolean
 }
 
 export interface Ticket {
@@ -147,6 +149,8 @@ export interface Ticket {
   lastReplyRole?: Role
   lastReplyPreview?: string
   updatedAt?: string
+  userLastReadAt?: string
+  adminLastReadAt?: string
 }
 
 export interface Notification {
@@ -154,6 +158,7 @@ export interface Notification {
   role?: Role | "all"
   targetUserId?: string
   ticketId?: string
+  deviceId?: string
   title: string
   message: string
   type?: string

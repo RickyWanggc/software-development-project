@@ -18,6 +18,7 @@ import { NotificationsPage } from "./notifications-page"
 import { DeviceDetail } from "./device-detail"
 import { UserDetail } from "./user-detail"
 import { TicketChatModal } from "./ticket-chat-modal"
+import { UserChatPage } from "./user-chat-page"
 import { OfficeFormatPage } from "./office-format-page"
 import { Boxes, Menu } from "lucide-react"
 
@@ -48,7 +49,7 @@ export function AppShell() {
       page === "users" ||
       page === "spending"
 
-    const userOnlyPage = page === "request-device"
+    const userOnlyPage = page === "request-device" || page === "chat"
 
     if (adminOnlyPage && currentUser?.role !== "admin") {
       setPage("inventory")
@@ -93,6 +94,8 @@ export function AppShell() {
                 ? "AI Product Finder"
                 : page === "request-device"
                 ? "Request a Device"
+                : page === "chat"
+                ? "Admin Chat"
                 : page}
             </span>
           </div>
@@ -127,6 +130,7 @@ export function AppShell() {
             {page === "notifications" && <NotificationsPage />}
             {page === "product-finder" && <ProductFinder />}
             {page === "request-device" && <TicketForm />}
+            {page === "chat" && <UserChatPage />}
             {page === "profile" && <ProfilePage />}
             {page === "tickets" && currentUser?.role === "admin" && <TicketsPage />}
             {page === "users" && currentUser?.role === "admin" && <UsersPage />}

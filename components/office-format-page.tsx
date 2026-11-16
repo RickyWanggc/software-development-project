@@ -304,6 +304,7 @@ export function OfficeFormatPage() {
     createRoom,
     updateRoom,
     deleteRoom,
+    deleteFloor,
     setSelectedDeviceForModal,
   } = useStore()
   const isAdmin = currentUser?.role === "admin"
@@ -443,7 +444,6 @@ export function OfficeFormatPage() {
                 type="button"
                 onClick={() => {
                   setShowAddRoom(true)
-                  setFormError(null)
                 }}
                 className="flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-95"
               >
@@ -457,7 +457,7 @@ export function OfficeFormatPage() {
 
       {/* Control Ribbon: Floors + Info */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5 rounded-2xl bg-secondary/60 p-1.5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-secondary/60 p-1.5 backdrop-blur-md">
           {floors.map((fl) => (
             <button
               key={fl}
@@ -474,6 +474,23 @@ export function OfficeFormatPage() {
               {fl === "all" ? "All Floors" : fl}
             </button>
           ))}
+          {isAdmin && activeFloor !== "all" && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (window.confirm(`Are you sure you want to delete "${activeFloor}" and all rooms located on it? Any assigned devices will be unlinked.`)) {
+                  await deleteFloor(activeFloor)
+                  setActiveFloor("all")
+                  setSelectedRoomId(null)
+                }
+              }}
+              className="flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 transition-colors ml-1"
+              title={`Delete all rooms on ${activeFloor}`}
+            >
+              <Trash2 className="size-3.5" />
+              <span>Delete {activeFloor}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -632,7 +649,10 @@ export function OfficeFormatPage() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        deleteRoom(room.id)
+                        if (window.confirm(`Delete room "${room.name}" (${room.code})? Any assigned devices will be unassigned.`)) {
+                          deleteRoom(room.id)
+                          if (selectedRoomId === room.id) setSelectedRoomId(null)
+                        }
                       }}
                       className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-destructive transition-colors ml-2"
                       title="Demolish room block"

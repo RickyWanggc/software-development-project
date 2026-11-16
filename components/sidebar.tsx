@@ -20,6 +20,7 @@ import {
   LogOut,
   Map,
   X,
+  MessageSquare,
 } from "lucide-react"
 
 export type Page =
@@ -35,6 +36,7 @@ export type Page =
   | "product-finder"
   | "request-device"
   | "profile"
+  | "chat"
 
 const navItems: { id: Page; label: string; icon: typeof HardDrive; adminOnly?: boolean; userOnly?: boolean }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, adminOnly: true },
@@ -48,6 +50,7 @@ const navItems: { id: Page; label: string; icon: typeof HardDrive; adminOnly?: b
   { id: "users", label: "Team Members", icon: Users, adminOnly: true },
   { id: "product-finder", label: "AI Product Finder", icon: Sparkles },
   { id: "request-device", label: "Request a Device", icon: ClipboardPlus, userOnly: true },
+  { id: "chat", label: "Admin Chat", icon: MessageSquare, userOnly: true },
   { id: "profile", label: "Profile", icon: UserCircle },
 ]
 
@@ -65,6 +68,17 @@ export function Sidebar({
   const { currentUser, tickets, notifications, theme, toggleTheme, logout } = useStore()
   const isAdmin = currentUser?.role === "admin"
   const openTickets = tickets.filter((t) => t.status === "open").length
+  const myTickets = tickets.filter((t) => t.userId === currentUser?.id)
+  const unreadChatCount = myTickets.reduce((acc, t) => {
+    // When a device is approved, its chat is closed out and excluded from unread count
+    if (t.status === "approved") return acc
+    const unreadInTicket = (t.messages || []).filter((msg) => {
+      if (msg.senderRole !== "admin") return false
+      if (!t.userLastReadAt) return true
+      return new Date(msg.createdAt).getTime() > new Date(t.userLastReadAt).getTime()
+    }).length
+    return acc + unreadInTicket
+  }, 0)
 
   const unreadNotifs = notifications.filter((n) => {
     if (!isAdmin) {
@@ -147,6 +161,12 @@ export function Sidebar({
                 {item.id === "tickets" && openTickets > 0 && (
                   <span className="flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
                     {openTickets}
+                  </span>
+                )}
+
+                {item.id === "chat" && unreadChatCount > 0 && (
+                  <span className="flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground animate-pulse">
+                    {unreadChatCount}
                   </span>
                 )}
 

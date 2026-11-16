@@ -12,7 +12,7 @@ interface TicketChatModalProps {
 }
 
 export function TicketChatModal({ ticket, onClose }: TicketChatModalProps) {
-  const { currentUser, users, replyToTicket, setTicketStatus } = useStore()
+  const { currentUser, users, replyToTicket, setTicketStatus, markTicketMessagesAsRead } = useStore()
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -20,6 +20,13 @@ export function TicketChatModal({ ticket, onClose }: TicketChatModalProps) {
   const requester = users.find((u) => u.id === ticket.userId)
   const messages = ticket.messages || []
   const isAdmin = currentUser?.role === "admin"
+
+  // Automatically mark ticket messages as read when opening or viewing modal
+  useEffect(() => {
+    if (ticket?.id) {
+      markTicketMessagesAsRead(ticket.id)
+    }
+  }, [ticket?.id, messages.length, markTicketMessagesAsRead])
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })

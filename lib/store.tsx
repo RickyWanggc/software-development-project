@@ -42,6 +42,7 @@ import { initializeApp, getApps } from "firebase/app"
 import {
   doc,
   getDoc,
+  getDocs,
   setDoc,
   deleteDoc,
   collection,
@@ -79,6 +80,7 @@ interface StoreValue {
   createRoom: (room: Omit<OfficeRoom, "id">) => Promise<boolean>
   updateRoom: (room: OfficeRoom) => Promise<boolean>
   deleteRoom: (roomId: string) => Promise<boolean>
+  deleteFloor: (floor: string) => Promise<boolean>
   addTicket: (
     deviceId: string,
     deviceRequested: string,
@@ -91,6 +93,7 @@ interface StoreValue {
   ) => Promise<void>
   setTicketStatus: (ticketId: string, status: TicketStatus) => Promise<void>
   replyToTicket: (ticketId: string, content: string) => Promise<void>
+  markTicketMessagesAsRead: (ticketId: string) => Promise<void>
   updateSpending: (year: string, monthlySpending: number[], annualBudget?: number) => Promise<void>
   logActivity: (
     log: Omit<ActivityLog, "id" | "timestamp" | "userId" | "userName" | "userEmail"> & {
@@ -175,11 +178,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [assignmentEvents, setAssignmentEvents] = useState<AssignmentEvent[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([
     {
+      id: "n-chat-1",
+      role: "admin",
+      title: "New Reply from Jordan Lee",
+      message: 'Jordan Lee: "Hi Alex, wondering if there are any UltraSharp 27-inch monitors available for design work?"',
+      createdAt: "Today, 10:15 AM",
+      type: "ticket_reply",
+      ticketId: "t-4",
+      read: false,
+    },
+    {
+      id: "n-chat-2",
+      role: "admin",
+      title: "New Reply from Marcus Chen",
+      message: 'Marcus Chen: "Hi Alex, following up on this request. Is there an iPhone 15 Pro available before my client trips next week?"',
+      createdAt: "Yesterday, 2:30 PM",
+      type: "ticket_reply",
+      ticketId: "t-2",
+      read: false,
+    },
+    {
       id: "n-1",
       role: "admin",
       title: "New ticket submitted",
       message: "Studio Display requested by Priya Nair.",
       createdAt: "Today, 9:42 AM",
+      type: "ticket_created",
+      ticketId: "t-1",
       read: false,
     },
     {
@@ -188,14 +213,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       title: "Device assigned",
       message: 'MacBook Pro 16" assigned to Jordan Lee.',
       createdAt: "Yesterday",
+      type: "device_assigned",
       read: true,
     },
     {
       id: "n-3",
       role: "user",
       title: "Request approved",
-      message: "Your MacBook Air request was approved.",
+      message: "Your MacBook Pro request was approved.",
       createdAt: "Today, 8:15 AM",
+      type: "ticket_approved",
+      ticketId: "t-3",
       read: false,
     },
     {
@@ -204,6 +232,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       title: "Device assigned",
       message: "A device has been assigned to your account.",
       createdAt: "Aug 28",
+      type: "device_assigned",
       read: true,
     },
   ])
@@ -287,6 +316,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       role?: Role | "all"
       targetUserId?: string
       ticketId?: string
+      deviceId?: string
     }): Promise<void> => {
       const newNotifItem: Notification = {
         id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -297,6 +327,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         role: notif.role || "all",
         targetUserId: notif.targetUserId,
         ticketId: notif.ticketId,
+        deviceId: notif.deviceId,
         createdAt: "Just now",
       }
 
@@ -310,9 +341,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           read: false,
           role: notif.role || "all",
           targetUserId: notif.targetUserId || null,
+          ticketId: notif.ticketId || null,
+          deviceId: notif.deviceId || null,
           createdAt:
             new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
-            " Â· " +
+            " · " +
             new Date().toLocaleDateString(),
           timestamp: serverTimestamp(),
         })
@@ -330,7 +363,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       )
     )
     try {
-      await updateDoc(doc(db, "notifications", id), { read: true })
+      await setDoc(doc(db, "notifications", id), { read: true }, { merge: true })
     } catch {
       // ignore
     }
@@ -341,7 +374,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       const unread = notifications.filter((n) => !n.read)
       await Promise.all(
-        unread.map((n) => updateDoc(doc(db, "notifications", n.id), { read: true }))
+        unread.map((n) => setDoc(doc(db, "notifications", n.id), { read: true }, { merge: true }))
       )
     } catch (err) {
       console.warn("Firestore markAllNotificationsRead note:", err)
@@ -770,6 +803,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               createdAt: data.createdAt || "Recently",
               role: data.role || "all",
               targetUserId: data.targetUserId,
+              ticketId: data.ticketId,
+              deviceId: data.deviceId,
             }
           })
           setNotifications(notifs)
@@ -868,10 +903,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Real-time Firestore Sync: officeFormat collection
   // -------------------------------------------------------------
   useEffect(() => {
+    let hasInitializedRooms = false
     const unsubOfficeFormat = onSnapshot(
       collection(db, "officeFormat"),
       async (snapshot) => {
         if (!snapshot.empty) {
+          hasInitializedRooms = true
           const firestoreRooms: OfficeRoom[] = snapshot.docs.map((d) => ({
             ...(d.data() as OfficeRoom),
             id: d.id,
@@ -902,7 +939,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           uniqueRooms.sort((a, b) => getRoomSortKey(a) - getRoomSortKey(b))
 
           setRooms(uniqueRooms)
-        } else {
+        } else if (!hasInitializedRooms) {
+          hasInitializedRooms = true
           try {
             for (const r of initialRooms) {
               await setDoc(doc(db, "officeFormat", r.id), r, { merge: true })
@@ -910,6 +948,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           } catch (e) {
             console.warn("Could not seed initial office format rooms:", e)
           }
+        } else {
+          setRooms([])
         }
       },
       (error) => {
@@ -1681,9 +1721,78 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           d.roomId === roomId ? { ...d, roomId: undefined, location: "Unassigned Area" } : d
         )
       )
+
+      logActivity({
+        actionType: "DEVICE_DELETED",
+        entityType: "system",
+        entityId: roomId,
+        entityName: roomId,
+        details: {
+          summary: `${currentUser.name} deleted room ${roomId}`,
+        },
+      }).catch(() => {})
+
       return true
     },
-    [currentUser, devices]
+    [currentUser, devices, logActivity]
+  )
+
+  const deleteFloor = useCallback(
+    async (floor: string): Promise<boolean> => {
+      if (currentUser?.role !== "admin") return false
+
+      const roomsOnFloor = rooms.filter((r) => (r.floor || "Floor 1") === floor)
+      const roomIdsOnFloor = new Set(roomsOnFloor.map((r) => r.id))
+
+      try {
+        for (const room of roomsOnFloor) {
+          try {
+            const subSnap = await getDocs(collection(db, "officeFormat", room.id, "devices"))
+            for (const subDoc of subSnap.docs) {
+              await deleteDoc(subDoc.ref)
+            }
+            await deleteDoc(doc(db, "officeFormat", room.id))
+          } catch (err) {
+            console.warn(`Error deleting room ${room.id} in Firestore:`, err)
+          }
+        }
+      } catch (err) {
+        console.warn(`Error deleting floor ${floor} in Firestore:`, err)
+      }
+
+      // Unlink devices in Firestore
+      const unlinkedDevices = devices.filter((d) => d.roomId && roomIdsOnFloor.has(d.roomId))
+      for (const dev of unlinkedDevices) {
+        setDoc(
+          doc(db, "devices", dev.id),
+          { roomId: null, location: "Unassigned Area" },
+          { merge: true }
+        ).catch(() => {})
+      }
+
+      // Update local state
+      setRooms((prev) => prev.filter((r) => (r.floor || "Floor 1") !== floor))
+      setDevices((prev) =>
+        prev.map((d) =>
+          d.roomId && roomIdsOnFloor.has(d.roomId)
+            ? { ...d, roomId: undefined, location: "Unassigned Area" }
+            : d
+        )
+      )
+
+      logActivity({
+        actionType: "DEVICE_DELETED",
+        entityType: "system",
+        entityId: floor,
+        entityName: floor,
+        details: {
+          summary: `${currentUser.name} deleted floor "${floor}" and demolished ${roomsOnFloor.length} rooms`,
+        },
+      }).catch(() => {})
+
+      return true
+    },
+    [currentUser, rooms, devices, logActivity]
   )
 
   // -------------------------------------------------------------
@@ -1906,6 +2015,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         createdAt: new Date().toISOString(),
       }
 
+      const isSenderAdmin = currentUser.role === "admin"
       const updatedMessages = [...(ticket.messages || []), newMessage]
       const updatedTicketData: Ticket = {
         ...ticket,
@@ -1916,6 +2026,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         lastReplyRole: currentUser.role,
         lastReplyPreview: content.length > 80 ? `${content.slice(0, 77)}...` : content,
         updatedAt: new Date().toISOString(),
+        ...(isSenderAdmin
+          ? { adminLastReadAt: newMessage.createdAt }
+          : { userLastReadAt: newMessage.createdAt }),
       }
 
       // 1. Update Firestore ticket document in "tickets" collection
@@ -1955,7 +2068,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       })
 
       // 5. Notification to target party
-      const isSenderAdmin = currentUser.role === "admin"
       await addNotification({
         title: isSenderAdmin ? "New Reply from Admin" : "New Reply on Ticket",
         message: `${currentUser.name}: ${content.length > 50 ? content.slice(0, 47) + "..." : content}`,
@@ -1966,6 +2078,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       })
     },
     [currentUser, tickets, logActivity, addNotification]
+  )
+
+  const markTicketMessagesAsRead = useCallback(
+    async (ticketId: string): Promise<void> => {
+      if (!currentUser) return
+      const ticket = tickets.find((t) => t.id === ticketId)
+      if (!ticket) return
+
+      const now = new Date().toISOString()
+      const isAdmin = currentUser.role === "admin"
+      const readField = isAdmin ? "adminLastReadAt" : "userLastReadAt"
+
+      // Check if already up-to-date
+      const currentReadTime = isAdmin ? ticket.adminLastReadAt : ticket.userLastReadAt
+      const latestMsgFromList = ticket.messages?.length
+        ? ticket.messages[ticket.messages.length - 1].createdAt
+        : undefined
+      const lastMsgTime = latestMsgFromList || ticket.lastReplyAt || ticket.createdAt
+      if (currentReadTime && new Date(currentReadTime) >= new Date(lastMsgTime)) {
+        return // Already read
+      }
+
+      // 1. Update Firestore ticket document in backend
+      try {
+        await setDoc(doc(db, "tickets", ticketId), { [readField]: now }, { merge: true })
+      } catch (err) {
+        console.warn("Error marking ticket messages as read in Firestore:", err)
+      }
+
+      // 2. Optimistic local state update
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, [readField]: now } : t))
+      )
+
+      // 3. Also mark matching notifications as read
+      const unreadTicketNotifs = notifications.filter(
+        (n) =>
+          n.ticketId === ticketId &&
+          !n.read &&
+          (isAdmin ? n.role === "admin" : n.targetUserId === currentUser.id)
+      )
+      for (const notif of unreadTicketNotifs) {
+        markNotificationRead(notif.id).catch(() => {})
+      }
+    },
+    [currentUser, tickets, notifications, markNotificationRead]
   )
 
   // -------------------------------------------------------------
@@ -2098,9 +2256,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       createRoom,
       updateRoom,
       deleteRoom,
+      deleteFloor,
       addTicket,
       setTicketStatus,
       replyToTicket,
+      markTicketMessagesAsRead,
       updateSpending,
       logActivity,
       logAiSearch,
@@ -2141,9 +2301,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       createRoom,
       updateRoom,
       deleteRoom,
+      deleteFloor,
       addTicket,
       setTicketStatus,
       replyToTicket,
+      markTicketMessagesAsRead,
       updateSpending,
       logActivity,
       logAiSearch,

@@ -15,7 +15,7 @@ const ticketStatusChip: Record<string, string> = {
 }
 
 export function ProfilePage() {
-  const { currentUser, devices, tickets, updateUser } = useStore()
+  const { currentUser, devices, tickets, updateUser, markTicketMessagesAsRead } = useStore()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<User | null>(null)
   const [activeChatTicket, setActiveChatTicket] = useState<Ticket | null>(null)
@@ -124,7 +124,12 @@ export function ProfilePage() {
             <div className="flex flex-col gap-2.5">
               {myTickets.length > 0 ? (
                 myTickets.map((t) => {
-                  const replyCount = t.messages?.length || 0
+                  const unreadCount = t.status === "approved" ? 0 : (t.messages || []).filter((msg) => {
+                    if (msg.senderRole !== "admin") return false
+                    if (!t.userLastReadAt) return true
+                    return new Date(msg.createdAt).getTime() > new Date(t.userLastReadAt).getTime()
+                  }).length
+
                   return (
                     <div
                       key={t.id}
@@ -146,14 +151,17 @@ export function ProfilePage() {
                       </div>
 
                       <button
-                        onClick={() => setActiveChatTicket(t)}
-                        className="flex items-center gap-1.5 self-start sm:self-center rounded-xl border border-border/80 bg-background/80 px-3 py-1.5 text-xs font-medium text-foreground transition-all hover:bg-secondary/70 active:scale-95 shadow-2xs"
+                        onClick={() => {
+                          setActiveChatTicket(t)
+                          markTicketMessagesAsRead(t.id)
+                        }}
+                        className="flex items-center gap-1.5 self-start sm:self-center rounded-xl border border-border/80 bg-background/80 px-3 py-1.5 text-xs font-medium text-foreground transition-all hover:bg-secondary/70 active:scale-95 shadow-2xs cursor-pointer"
                       >
                         <MessageSquare className="size-3.5 text-primary" />
                         Chat / Messages
-                        {replyCount > 0 && (
-                          <span className="flex size-4 items-center justify-center rounded-full bg-primary/15 text-[9px] font-semibold text-primary">
-                            {replyCount}
+                        {unreadCount > 0 && (
+                          <span className="flex size-4 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground shadow-2xs animate-pulse">
+                            {unreadCount}
                           </span>
                         )}
                       </button>
