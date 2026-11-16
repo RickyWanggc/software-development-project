@@ -48,7 +48,7 @@ export function AppShell() {
       page === "users" ||
       page === "spending"
 
-    const userOnlyPage = page === "product-finder" || page === "request-device"
+    const userOnlyPage = page === "request-device"
 
     if (adminOnlyPage && currentUser?.role !== "admin") {
       setPage("inventory")

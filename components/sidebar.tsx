@@ -46,7 +46,7 @@ const navItems: { id: Page; label: string; icon: typeof HardDrive; adminOnly?: b
   { id: "tickets", label: "Tickets", icon: Ticket, adminOnly: true },
   { id: "spending", label: "Spending", icon: BarChart3, adminOnly: true },
   { id: "users", label: "Team Members", icon: Users, adminOnly: true },
-  { id: "product-finder", label: "AI Product Finder", icon: Sparkles, userOnly: true },
+  { id: "product-finder", label: "AI Product Finder", icon: Sparkles },
   { id: "request-device", label: "Request a Device", icon: ClipboardPlus, userOnly: true },
   { id: "profile", label: "Profile", icon: UserCircle },
 ]

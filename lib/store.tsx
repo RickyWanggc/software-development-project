@@ -420,17 +420,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         console.warn(`Firestore Users doc update error for ${targetUserId}:`, err)
       }
 
-      // 2. Also update fallback "users" collection if applicable
+      // 2. Also update fallback "users" collection
       try {
         await setDoc(doc(db, "users", targetUserId), payload, { merge: true })
       } catch {
         // ignore
       }
 
-      // 3. Maintain subcollection Users/{userId}/devices
+      // 3. Maintain subcollection Users/{userId}/devices and users/{userId}/devices
       try {
         for (const dev of assignedDevicesData) {
           await setDoc(doc(db, "Users", targetUserId, "devices", dev.id), dev, { merge: true })
+          await setDoc(doc(db, "users", targetUserId, "devices", dev.id), dev, { merge: true })
         }
       } catch (err) {
         console.warn("Subcollection sync note:", err)
@@ -462,63 +463,108 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } catch {
         // ignore
       }
+      try {
+        await deleteDoc(doc(db, "users", userId, "devices", deviceId))
+      } catch {
+        // ignore
+      }
     },
     []
   )
 
   // -------------------------------------------------------------
-  // Real-time Firestore Sync: Users collection
+  // Real-time Firestore Sync: Users & users collections
   // -------------------------------------------------------------
   useEffect(() => {
-    const unsubUsers = onSnapshot(
-      collection(db, "Users"),
-      (snapshot) => {
-        if (!snapshot.empty) {
-          const firestoreUsers: User[] = snapshot.docs.map((d) => {
-            const data = d.data()
-            const rawRole = data.role || data.Role || "user"
-            const role = (String(rawRole).toLowerCase() === "admin" ? "admin" : "user") as Role
-            return {
-              id: d.id,
-              name: data.name || data.email?.split("@")[0] || "User",
-              username: data.username || data.email?.split("@")[0] || "user",
-              password: "",
-              role,
-              status: data.status || "active",
-              email: data.email || "",
-              department: data.department || "IT",
-              title: data.title || (role === "admin" ? "Administrator" : "Staff"),
-              location: data.location || "Main Office",
-              assignedDevices: data.assignedDevices || [],
-              assignedDeviceIds: data.assignedDeviceIds || [],
-              deviceCount: typeof data.deviceCount === "number" ? data.deviceCount : (data.assignedDevices?.length || 0),
-            }
-          })
-
-          setUsers((prev) => {
-            const merged = [...prev]
-            for (const fu of firestoreUsers) {
-              const idx = merged.findIndex(
-                (u) =>
-                  u.id === fu.id ||
-                  (u.email && fu.email && u.email.toLowerCase() === fu.email.toLowerCase())
-              )
-              if (idx >= 0) {
-                merged[idx] = { ...merged[idx], ...fu }
-              } else {
-                merged.push(fu)
-              }
-            }
-            return merged
-          })
+    // Seed initial users into Firestore if collection is empty
+    const seedInitialUsers = async () => {
+      try {
+        for (const u of initialUsers) {
+          const uDoc = {
+            id: u.id,
+            name: u.name,
+            username: u.username,
+            email: u.email,
+            role: u.role,
+            department: u.department,
+            title: u.title,
+            location: u.location,
+            status: u.status || "active",
+            assignedDevices: u.assignedDevices || [],
+            assignedDeviceIds: u.assignedDeviceIds || [],
+            deviceCount: u.deviceCount || 0,
+          }
+          await setDoc(doc(db, "Users", u.id), uDoc, { merge: true })
+          await setDoc(doc(db, "users", u.id), uDoc, { merge: true })
         }
-      },
-      (error) => {
-        console.warn("Firestore Users listener note:", error)
+      } catch (err) {
+        console.warn("Initial users seed note:", err)
       }
+    }
+
+    const handleSnapshot = (snapshot: any) => {
+      if (!snapshot.empty) {
+        const firestoreUsers: User[] = snapshot.docs.map((d: any) => {
+          const data = d.data()
+          const rawRole = data.role || data.Role || "user"
+          const role = (String(rawRole).toLowerCase() === "admin" ? "admin" : "user") as Role
+          return {
+            id: d.id,
+            name: data.name || data.email?.split("@")[0] || "User",
+            username: data.username || data.email?.split("@")[0] || "user",
+            password: "",
+            role,
+            status: data.status || "active",
+            email: data.email || "",
+            department: data.department || "IT",
+            title: data.title || (role === "admin" ? "Administrator" : "Staff"),
+            location: data.location || "Main Office",
+            assignedDevices: data.assignedDevices || [],
+            assignedDeviceIds: data.assignedDeviceIds || [],
+            deviceCount:
+              typeof data.deviceCount === "number"
+                ? data.deviceCount
+                : data.assignedDevices?.length || 0,
+          }
+        })
+
+        setUsers((prev) => {
+          const merged = [...prev]
+          for (const fu of firestoreUsers) {
+            const idx = merged.findIndex(
+              (u) =>
+                u.id === fu.id ||
+                (u.email && fu.email && u.email.toLowerCase() === fu.email.toLowerCase())
+            )
+            if (idx >= 0) {
+              merged[idx] = { ...merged[idx], ...fu }
+            } else {
+              merged.push(fu)
+            }
+          }
+          return merged
+        })
+      } else {
+        seedInitialUsers()
+      }
+    }
+
+    const unsubUsersUpper = onSnapshot(
+      collection(db, "Users"),
+      handleSnapshot,
+      (error) => console.warn("Firestore Users listener note:", error)
     )
 
-    return () => unsubUsers()
+    const unsubUsersLower = onSnapshot(
+      collection(db, "users"),
+      handleSnapshot,
+      (error) => console.warn("Firestore users listener note:", error)
+    )
+
+    return () => {
+      unsubUsersUpper()
+      unsubUsersLower()
+    }
   }, [])
 
   // -------------------------------------------------------------
@@ -949,12 +995,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const cred = await createUserWithEmailAndPassword(secondaryAuth, user.email.trim(), tempPass)
         newUid = cred.user.uid
 
-        await setDoc(doc(db, "Users", newUid), docData)
+        await setDoc(doc(db, "Users", newUid), docData, { merge: true })
+        await setDoc(doc(db, "users", newUid), docData, { merge: true })
         await signOut(secondaryAuth)
       } catch (err: any) {
         console.warn("Firebase Auth account creation note:", err?.message || err)
         try {
-          await setDoc(doc(db, "Users", newUid), docData)
+          await setDoc(doc(db, "Users", newUid), docData, { merge: true })
+          await setDoc(doc(db, "users", newUid), docData, { merge: true })
         } catch (e) {
           console.warn("Direct Firestore Users write note:", e)
         }
@@ -1009,9 +1057,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Update Firestore
+      // Update Firestore in both "Users" and "users"
       try {
         await setDoc(doc(db, "Users", user.id), user, { merge: true })
+        await setDoc(doc(db, "users", user.id), user, { merge: true })
       } catch (err) {
         console.warn("Error updating user in Firestore:", err)
       }
@@ -1371,7 +1420,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const targetRoom = roomId ? rooms.find((r) => r.id === roomId) : null
       const updatedDevice: Device = {
         ...device,
-        roomId: roomId || undefined,
+        roomId: roomId || "",
         location: targetRoom ? `${targetRoom.name} (${targetRoom.code})` : "Unassigned Area",
       }
 

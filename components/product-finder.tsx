@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react"
 import { useStore } from "@/lib/store"
-import { Camera, ExternalLink, Key, Search, Sparkles, Upload, X, Check, Info, AlertCircle } from "lucide-react"
+import { Camera, ExternalLink, Key, Search, Sparkles, Upload, X, Check, Info, AlertCircle, PlusCircle } from "lucide-react"
+import type { DeviceType } from "@/lib/types"
 
 export function ProductFinder() {
-  const { addTicket, currentUser, devices, logAiSearch } = useStore()
+  const { addTicket, addDevice, currentUser, devices, logAiSearch } = useStore()
   const [query, setQuery] = useState("")
   const [image, setImage] = useState<string | null>(null)
   const [result, setResult] = useState<{
@@ -126,12 +127,10 @@ export function ProductFinder() {
   function requestProduct() {
     if (!result || !currentUser) return
     const assignedDevice = devices.find((device) => device.assignedTo === currentUser.id)
-    if (!assignedDevice) {
-      setMessage("You need an assigned device before submitting a product request.")
-      return
-    }
+    const targetDeviceId = assignedDevice?.id || (devices.length > 0 ? devices[0].id : "general-request")
+
     addTicket(
-      assignedDevice.id,
+      targetDeviceId,
       result.name,
       `AI product finder request: ${result.description}`,
       "medium",
@@ -144,6 +143,56 @@ export function ProductFinder() {
     setResult(null)
     setQuery("")
     setImage(null)
+  }
+
+  async function addDirectlyToInventory() {
+    if (!result) return
+
+    // Guess a reasonable device type from name and description
+    const text = (result.name + " " + result.description).toLowerCase()
+    let type: DeviceType = "accessory"
+    if (text.includes("macbook") || text.includes("laptop") || text.includes("thinkpad") || text.includes("notebook")) {
+      type = "laptop"
+    } else if (text.includes("monitor") || text.includes("display") || text.includes("screen")) {
+      type = "monitor"
+    } else if (text.includes("mouse")) {
+      type = "mouse"
+    } else if (text.includes("keyboard")) {
+      type = "keyboard"
+    } else if (text.includes("dock") || text.includes("hub")) {
+      type = "docking-station"
+    } else if (text.includes("phone") || text.includes("iphone")) {
+      type = "phone"
+    } else if (text.includes("ipad") || text.includes("tablet")) {
+      type = "tablet"
+    } else if (text.includes("desktop") || text.includes("mac mini") || text.includes("workstation")) {
+      type = "desktop"
+    } else if (text.includes("server") || text.includes("rack")) {
+      type = "server"
+    }
+
+    const newId = `d-${Date.now()}`
+    const success = await addDevice({
+      id: newId,
+      name: result.name,
+      type,
+      serialNumber: `AI-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+      assetTag: `TAG-${Math.floor(1000 + Math.random() * 9000)}`,
+      status: "available",
+      assignedTo: null,
+      model: result.name.slice(0, 32),
+      purchaseDate: new Date().toISOString().slice(0, 10),
+      notes: `Discovered and added via AI Product Finder. URL: ${result.productUrl || ""}`,
+    })
+
+    if (success) {
+      setMessage(`Successfully added "${result.name}" directly into Inventory and Firestore!`)
+      setResult(null)
+      setQuery("")
+      setImage(null)
+    } else {
+      setMessage("Could not add device to inventory. Please try again.")
+    }
   }
 
   const loadingStages = [
@@ -372,7 +421,7 @@ export function ProductFinder() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <a
               href={result.productUrl}
               target="_blank"
@@ -382,6 +431,18 @@ export function ProductFinder() {
               <ExternalLink className="size-3.5" />
               View Google Shopping results
             </a>
+
+            {currentUser?.role === "admin" && (
+              <button
+                type="button"
+                onClick={addDirectlyToInventory}
+                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white transition-all hover:bg-emerald-700 active:scale-95"
+              >
+                <PlusCircle className="size-3.5" />
+                Add directly to inventory
+              </button>
+            )}
+
             <button
               onClick={requestProduct}
               className="rounded-xl bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground transition-all hover:bg-primary/90 active:scale-95"
