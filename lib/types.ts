@@ -137,6 +137,9 @@ export interface Ticket {
   productSource?: "ai-finder" | "inventory"
   status: TicketStatus
   createdAt: string
+  approvedDeviceId?: string
+  approvedAt?: string
+  approvedBy?: string
   messages?: TicketMessage[]
   replyCount?: number
   lastReplyAt?: string

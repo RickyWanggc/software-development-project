@@ -17,6 +17,7 @@ import type {
   AssignmentEvent,
   Device,
   DeviceStatus,
+  DeviceType,
   Notification,
   OfficeRoom,
   Role,
@@ -118,6 +119,50 @@ interface StoreValue {
 }
 
 const StoreContext = createContext<StoreValue | null>(null)
+
+export function inferDeviceType(name: string, description?: string): DeviceType {
+  const text = `${name} ${description || ""}`.toLowerCase()
+  if (text.includes("macbook") || text.includes("laptop") || text.includes("thinkpad") || text.includes("notebook") || text.includes("chromebook")) {
+    return "laptop"
+  }
+  if (text.includes("monitor") || text.includes("display") || text.includes("ultrasharp") || text.includes("screen")) {
+    return "monitor"
+  }
+  if (text.includes("keyboard") || text.includes("mx keys") || text.includes("keychron")) {
+    return "keyboard"
+  }
+  if (text.includes("mouse") || text.includes("trackpad") || text.includes("mx master")) {
+    return "mouse"
+  }
+  if (text.includes("iphone") || text.includes("pixel") || text.includes("galaxy") || text.includes("phone")) {
+    return "phone"
+  }
+  if (text.includes("ipad") || text.includes("tablet")) {
+    return "tablet"
+  }
+  if (text.includes("desktop") || text.includes("mac mini") || text.includes("optiplex") || text.includes("workstation") || text.includes("tower")) {
+    return "desktop"
+  }
+  if (text.includes("server") || text.includes("poweredge") || text.includes("rack")) {
+    return "server"
+  }
+  if (text.includes("switch") || text.includes("router") || text.includes("firewall") || text.includes("catalyst") || text.includes("network")) {
+    return "network"
+  }
+  if (text.includes("dock") || text.includes("hub") || text.includes("caldigit") || text.includes("thunderbolt")) {
+    return "docking-station"
+  }
+  if (text.includes("charger") || text.includes("magsafe") || text.includes("power adapter")) {
+    return "charger"
+  }
+  if (text.includes("tv") || text.includes("television")) {
+    return "tv"
+  }
+  if (text.includes("headset") || text.includes("headphones") || text.includes("airpods") || text.includes("webcam") || text.includes("camera") || text.includes("mic")) {
+    return "peripheral"
+  }
+  return "accessory"
+}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
@@ -1714,15 +1759,111 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const ticket = tickets.find((t) => t.id === ticketId)
       if (!ticket) return
 
-      // 1. Update Firestore
+      let provisionedDeviceId = ticket.approvedDeviceId || ticket.deviceId
+
+      // If Admin is approving the ticket, ensure the requested equipment is provisioned in Inventory & assigned to requester
+      if (status === "approved") {
+        const requester = users.find((u) => u.id === ticket.userId)
+        const requesterLocation = requester?.location || "Main Office"
+
+        // Check if device is already provisioned in inventory for this user
+        const alreadyProvisioned =
+          (ticket.approvedDeviceId && devices.some((d) => d.id === ticket.approvedDeviceId)) ||
+          devices.some(
+            (d) =>
+              d.name.toLowerCase() === ticket.deviceRequested.toLowerCase() &&
+              d.assignedTo === ticket.userId
+          )
+
+        if (!alreadyProvisioned) {
+          // Check if an existing unassigned inventory item matches
+          const existingUnassigned = devices.find(
+            (d) =>
+              d.name.toLowerCase() === ticket.deviceRequested.toLowerCase() &&
+              (!d.assignedTo || d.assignedTo === "unassigned")
+          )
+
+          if (existingUnassigned) {
+            provisionedDeviceId = existingUnassigned.id
+            await assignDevice(existingUnassigned.id, ticket.userId)
+          } else {
+            // Provision brand new hardware in inventory
+            const newDevId = `d-${Date.now()}`
+            const devType = inferDeviceType(ticket.deviceRequested, ticket.reason)
+            const newDevice: Device = {
+              id: newDevId,
+              name: ticket.deviceRequested,
+              model: ticket.deviceRequested.slice(0, 40),
+              type: devType,
+              serialNumber: `SN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+              assetTag: `TAG-${Math.floor(1000 + Math.random() * 9000)}`,
+              status: "assigned",
+              assignedTo: ticket.userId,
+              purchaseDate: new Date().toISOString().slice(0, 10),
+              warrantyExpirationDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+              location: requesterLocation,
+              notes: `Approved via Ticket #${ticket.id}. ${ticket.productUrl ? `Product URL: ${ticket.productUrl}` : ""}`,
+            }
+
+            // 1. Save to Firestore 'devices' collection
+            try {
+              await setDoc(doc(db, "devices", newDevId), newDevice)
+            } catch (err) {
+              console.warn("Error saving approved device to Firestore:", err)
+            }
+
+            // 2. Update local devices state
+            const nextDevices = [newDevice, ...devices.filter((d) => d.id !== newDevId)]
+            setDevices(nextDevices)
+
+            // 3. Track device in User document & subcollection in Firestore and local state
+            await syncUserDevicesInFirestore(ticket.userId, nextDevices)
+
+            provisionedDeviceId = newDevId
+
+            // 4. Log Device Created activity
+            await logActivity({
+              actionType: "DEVICE_CREATED",
+              entityType: "device",
+              entityId: newDevId,
+              entityName: newDevice.name,
+              details: {
+                summary: `${currentUser?.name || "Admin"} approved ticket #${ticket.id} and provisioned ${newDevice.name} into inventory for ${requester?.name || "User"}`,
+                ticketId: ticket.id,
+              },
+            })
+          }
+        }
+      }
+
+      // 1. Update Firestore ticket document
       try {
-        await updateDoc(doc(db, "tickets", ticketId), { status })
+        const ticketPayload: Record<string, any> = {
+          status,
+          updatedAt: new Date().toISOString(),
+        }
+        if (status === "approved" && provisionedDeviceId) {
+          ticketPayload.approvedDeviceId = provisionedDeviceId
+          ticketPayload.approvedAt = new Date().toISOString()
+          ticketPayload.approvedBy = currentUser?.name || "Admin"
+        }
+        await updateDoc(doc(db, "tickets", ticketId), ticketPayload)
       } catch (err) {
         console.warn("Error updating ticket status in Firestore:", err)
       }
 
       // 2. Optimistic local state update
-      setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status } : t)))
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === ticketId
+            ? {
+                ...t,
+                status,
+                approvedDeviceId: provisionedDeviceId || t.approvedDeviceId,
+              }
+            : t
+        )
+      )
 
       // 3. Activity Log
       await logActivity({
@@ -1739,14 +1880,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       // 4. Notification to user
       await addNotification({
-        title: status === "approved" ? "Request Approved" : "Request Updated",
-        message: `Your request for ${ticket.deviceRequested} was marked as ${status}.`,
+        title: status === "approved" ? "Request Approved & Added to Inventory" : "Request Updated",
+        message:
+          status === "approved"
+            ? `Your request for ${ticket.deviceRequested} was approved and added to your assigned equipment in Inventory.`
+            : `Your request for ${ticket.deviceRequested} was marked as ${status}.`,
         type: status === "approved" ? "ticket_approved" : "ticket_status",
         role: "user",
         targetUserId: ticket.userId,
       })
     },
-    [currentUser, tickets, logActivity, addNotification]
+    [currentUser, tickets, devices, users, assignDevice, syncUserDevicesInFirestore, logActivity, addNotification]
   )
 
   const replyToTicket = useCallback(

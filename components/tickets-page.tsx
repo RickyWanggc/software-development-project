@@ -96,6 +96,12 @@ export function TicketsPage() {
                       {ticket.status === "open" && <Clock className="size-3" />}
                       {ticket.status}
                     </span>
+                    {ticket.status === "approved" && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <Check className="size-3" />
+                        Added to Inventory
+                      </span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-sm text-muted-foreground">{ticket.reason}</p>
                   <p className="mt-1.5 text-[11px] text-muted-foreground/70">
